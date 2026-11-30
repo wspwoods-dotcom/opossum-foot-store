@@ -373,54 +373,86 @@ def onboarding():
     time.sleep(2.5)
     if not wait_for("home ground", timeout=6):
         # No state was preselected: open the select, choose Iowa.
-        # The WebView <select> opens a native scrollable popup whose
-        # list starts at the top (Alabama); Iowa sits below the fold,
-        # so scroll the popup and re-search until Iowa is visible —
-        # a blind tap_text("Iowa") can never reach it (run #1 died
-        # exactly here: value never set, Next a no-op, home card
-        # never shown).
-        root = dump_tree()
-        sel = None
-        for n in nodes(root):
-            if "Spinner" in n.get("class", "") and n.get("clickable") == "true":
-                sel = n
-                break
-        if sel is None:
-            # Fallback: the select renders as a plain clickable,
-            # textless, wide view in the card's middle band.
-            w, h = screen_size()
-            for n in nodes(root):
-                if n.get("clickable") == "true" and n.get("text", "") == "":
-                    c = bounds_center(n)
-                    if c and c[1][0] > w * 0.4 and h * 0.2 < c[0][1] < h * 0.8:
-                        sel = n
-                        break
-        picked = False
-        if sel is not None:
-            tap_node(sel, "state select")
-            time.sleep(2)
+        # Runs #1 and #2 both died here WITHOUT ever tapping the
+        # select: in this WebView's uiautomator dump the <select>
+        # matches neither the Spinner search nor the textless-band
+        # fallback. So: try Spinner, then the band, then a geometry
+        # tap anchored on the "Trapping State" label (the select
+        # sits directly under its label) — and log a census of every
+        # clickable node so a failed run names the select's true
+        # signature in the step log.
+        # The popup, once open, is a native scrollable list starting
+        # at Alabama; Iowa is below the fold, so scroll-and-search.
+        def pick_iowa_from_popup():
             w, h = screen_size()
             for attempt in range(10):
                 root = dump_tree()
                 hit = find(root, text="Iowa") if root is not None else None
                 if hit is not None:
                     tap_node(hit, "Iowa option")
-                    picked = True
-                    break
+                    return True
                 adb("shell", "input", "swipe",
                     str(int(w * 0.5)), str(int(h * 0.75)),
                     str(int(w * 0.5)), str(int(h * 0.35)),
                     "300", timeout=30)
                 time.sleep(0.8)
-            time.sleep(1.5)
-            root = dump_tree()
-            shown = None
-            if root is not None:
-                for n in nodes(root):
-                    if "Spinner" in n.get("class", ""):
-                        shown = n.get("text", "")
+            return False
+
+        root = dump_tree()
+        sel = None
+        for n in nodes(root):
+            if "Spinner" in n.get("class", "") and n.get("clickable") == "true":
+                sel = n
+                break
+        sel_how = "spinner" if sel is not None else None
+        if sel is None:
+            w, h = screen_size()
+            for n in nodes(root):
+                if n.get("clickable") == "true" and n.get("text", "") == "":
+                    c = bounds_center(n)
+                    if c and c[1][0] > w * 0.4 and h * 0.2 < c[0][1] < h * 0.8:
+                        sel = n
+                        sel_how = "band"
                         break
-            log("state select now shows: %r (picked=%s)" % (shown, picked))
+        if root is not None:
+            census = []
+            for n in nodes(root):
+                if n.get("clickable") == "true":
+                    c = bounds_center(n)
+                    census.append("%s|%r|%s" % (
+                        n.get("class", ""), n.get("text", "")[:28],
+                        c[0] if c else None))
+            log("clickable census: %s" % "; ".join(census[:24]))
+        picked = False
+        if sel is not None:
+            tap_node(sel, "state select (%s)" % sel_how)
+            time.sleep(2)
+            picked = pick_iowa_from_popup()
+        if not picked:
+            # Geometry fallback: tap just under the "Trapping State"
+            # label, where the select control sits.
+            root = dump_tree()
+            lab = find(root, text="Trapping State") if root is not None else None
+            if lab is not None:
+                m = re.findall(r"\d+", lab.get("bounds", ""))
+                if len(m) == 4:
+                    lx = (int(m[0]) + int(m[2])) // 2
+                    ly = int(m[3]) + 70
+                    adb("shell", "input", "tap", str(lx), str(ly), timeout=30)
+                    log("tapped under label at (%d,%d)" % (lx, ly))
+                    time.sleep(2)
+                    picked = pick_iowa_from_popup()
+            else:
+                log("no 'Trapping State' label node in dump")
+        time.sleep(1.5)
+        root = dump_tree()
+        shown = None
+        if root is not None:
+            for n in nodes(root):
+                if "Spinner" in n.get("class", ""):
+                    shown = n.get("text", "")
+                    break
+        log("state pick done (picked=%s, spinner shows %r)" % (picked, shown))
         tap_text("Next", timeout=15)
         time.sleep(2.5)
     if not wait_for("home ground", timeout=15):
