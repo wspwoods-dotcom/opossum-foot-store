@@ -365,9 +365,21 @@ def launch_app():
 def onboarding():
     log("phase: onboarding")
     if not wait_for("Which state are you trapping in", timeout=90):
-        dump_tree("fail-onboard-open")
-        log("onboarding state card never appeared")
-        return False
+        # Slow or hung cold start (run #3: install took 19s and the
+        # card never showed within 90s, though runs #1/#2 found it
+        # in ~20s). Name what IS on screen, then force-stop,
+        # relaunch once, and wait longer before giving up.
+        root = dump_tree("fail-onboard-open")
+        texts = [n.get("text", "") for n in nodes(root) if n.get("text", "")]
+        log("screen census at timeout: %s"
+            % (" | ".join(texts[:30]) or "(no text nodes)"))
+        adb("shell", "am", "force-stop", PKG, timeout=30)
+        time.sleep(2)
+        launch_app()
+        if not wait_for("Which state are you trapping in", timeout=180):
+            dump_tree("fail-onboard-open-2")
+            log("onboarding state card never appeared (after relaunch)")
+            return False
     # The state <select> may already carry a value; try Next first.
     tap_text("Next", timeout=15)
     time.sleep(2.5)
