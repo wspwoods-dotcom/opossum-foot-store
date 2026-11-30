@@ -28,6 +28,8 @@ on:
 jobs:
   demo-video:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -139,3 +141,16 @@ jobs:
           name: play-bg-location-demo-video
           path: demo-output/
           if-no-files-found: warn
+
+      - name: Publish the take where it can be pulled directly (release assets)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view play-demo-video >/dev/null 2>&1 || \
+            gh release create play-demo-video \
+              --title "Play background-location demo video" \
+              --notes "Screen recording for the Google Play Permissions Declaration (background location): prominent disclosure, permission grant, background track recording, stop/save. Filmed on an emulator from the signed release build; Prairie County demo data only."
+          for f in demo-output/*.mp4 demo-output/*.png demo-output/*.log demo-output/*.txt; do
+            [ -f "$f" ] && gh release upload play-demo-video "$f" --clobber
+          done
