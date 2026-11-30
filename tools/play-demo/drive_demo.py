@@ -163,6 +163,28 @@ def tap_node(node, what):
     return True
 
 
+def dismiss_anr_dialog(root):
+    """A system '... isn't responding' dialog sits modal over
+    everything (run #5: the Pixel Launcher itself ANR'd and the
+    app never reached the screen behind it; every wait timed out
+    against the dialog). Close the hung process so the screen
+    clears; fall back to Wait only if there is no Close app."""
+    if root is None:
+        return False
+    msg = find(root, text_contains="responding")
+    if msg is None:
+        return False
+    for label in ("Close app", "Wait"):
+        btn = find(root, text=label)
+        if btn is not None:
+            log("system ANR dialog (%r) - tapping %r"
+                % (msg.get("text", "")[:60], label))
+            tap_node(btn, "ANR %r button" % label)
+            time.sleep(3)
+            return True
+    return False
+
+
 def tap_text(text, timeout=20, contains=False, required=True, what=None):
     what = what or ("text %r" % text)
     end = time.time() + timeout
@@ -171,6 +193,7 @@ def tap_text(text, timeout=20, contains=False, required=True, what=None):
         n = find(root, text_contains=text) if contains else find(root, text=text)
         if n is not None:
             return tap_node(n, what)
+        dismiss_anr_dialog(root)
         time.sleep(1.5)
     if required:
         dump_tree("fail-%s" % re.sub(r"\W+", "-", what)[:40])
@@ -187,6 +210,7 @@ def wait_for(needle, timeout=30, desc=False):
         n = find(root, desc_contains=needle) if desc else find(root, text_contains=needle)
         if n is not None:
             return True
+        dismiss_anr_dialog(root)
         time.sleep(1.5)
     return False
 
