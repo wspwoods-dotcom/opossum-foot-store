@@ -373,6 +373,12 @@ def onboarding():
     time.sleep(2.5)
     if not wait_for("home ground", timeout=6):
         # No state was preselected: open the select, choose Iowa.
+        # The WebView <select> opens a native scrollable popup whose
+        # list starts at the top (Alabama); Iowa sits below the fold,
+        # so scroll the popup and re-search until Iowa is visible —
+        # a blind tap_text("Iowa") can never reach it (run #1 died
+        # exactly here: value never set, Next a no-op, home card
+        # never shown).
         root = dump_tree()
         sel = None
         for n in nodes(root):
@@ -389,11 +395,32 @@ def onboarding():
                     if c and c[1][0] > w * 0.4 and h * 0.2 < c[0][1] < h * 0.8:
                         sel = n
                         break
+        picked = False
         if sel is not None:
             tap_node(sel, "state select")
             time.sleep(2)
-            tap_text("Iowa", timeout=15)
+            w, h = screen_size()
+            for attempt in range(10):
+                root = dump_tree()
+                hit = find(root, text="Iowa") if root is not None else None
+                if hit is not None:
+                    tap_node(hit, "Iowa option")
+                    picked = True
+                    break
+                adb("shell", "input", "swipe",
+                    str(int(w * 0.5)), str(int(h * 0.75)),
+                    str(int(w * 0.5)), str(int(h * 0.35)),
+                    "300", timeout=30)
+                time.sleep(0.8)
             time.sleep(1.5)
+            root = dump_tree()
+            shown = None
+            if root is not None:
+                for n in nodes(root):
+                    if "Spinner" in n.get("class", ""):
+                        shown = n.get("text", "")
+                        break
+            log("state select now shows: %r (picked=%s)" % (shown, picked))
         tap_text("Next", timeout=15)
         time.sleep(2.5)
     if not wait_for("home ground", timeout=15):
