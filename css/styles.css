@@ -1471,6 +1471,12 @@ body.editor-lock #btn-track { pointer-events: none; opacity: .45; }
   font-size: 16px; padding: 17px 52px; border-radius: 999px; text-decoration: none; }
 .sp-bio-sponsored { margin-top: 56px; color: var(--accent); text-transform: uppercase;
   letter-spacing: .32em; font-size: 13px; }
+.sp-bio-coupon { margin-top: 28px; border: 2px dashed var(--accent); border-radius: 14px;
+  padding: 18px 16px; }
+.sp-bio-coupon-label { color: var(--accent); text-transform: uppercase;
+  letter-spacing: .32em; font-size: 12px; }
+.sp-bio-coupon-code { font-size: 30px; font-weight: 800; letter-spacing: .08em; margin-top: 8px; }
+.sp-bio-coupon-note { margin-top: 6px; font-size: 14px; line-height: 1.5; }
 
 /* ---- equal-size History disposition filter chips, scrollable row ---- */
 #hist-disp-chips { overflow-x: auto; justify-content: flex-start; }
