@@ -586,6 +586,17 @@
         <button type="button" class="setsec-head" id="setsec-setfields-head" data-sec="setsec-setfields" aria-expanded="false"><span>Fields on the Set Form</span><span class="setsec-chev" aria-hidden="true">›</span></button>
         <div class="setsec-body" id="setsec-setfields-body" hidden>
         <p class="dim" style="margin:0 0 8px">Choose which fields show when you add a set. Set name, Status, and Date set always show — they're required.</p>
+        <!-- 2026-12-12 (Tanner): how a new set starts — carry the last
+             set's rig forward, or open blank. A two-way choice, not a
+             switch, so it wears the label + select dress of Language /
+             Profile type. Global: it lives on Store.data, not the line.
+             (Ported from the Canada beta's ca24 build, same day.) -->
+        <label class="field" for="settings-newset">New set starts</label>
+        <select id="settings-newset">
+          <option value="carry">Carry over last set</option>
+          <option value="blank">Blank</option>
+        </select>
+        <p class="dim" style="margin-top:8px">Carry over opens a new set with the last set's trap, bait and lure already filled in. Blank opens every new set empty. Editing a set always shows that set's own values.</p>
         <div class="checkgrid">
         <div class="toggle-cell"><label class="checkline"><input type="checkbox" id="settings-sf-traptype"> Trap type</label><p class="dim tnote">Shows the Trap type field when you add a set. Off hides the field, and sets saved while it's off leave it blank.</p></div>
         <div class="toggle-cell"><label class="checkline"><input type="checkbox" id="settings-sf-trapdetail"> Trap details</label><p class="dim tnote">Shows the Trap details field when you add a set. Off hides the field, and sets saved while it's off leave it blank.</p></div>
