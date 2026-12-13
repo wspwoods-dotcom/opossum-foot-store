@@ -10813,6 +10813,15 @@ function exportCatches() {
   downloadCSV(rep.fname, rep.rows);
   toast('Catches CSV downloaded (' + list.length + (list.length === total ? '' : ' of ' + total) + ').');
 }
+/* The Species column of the catches report (buildCatchesReport): an
+   Other-event log with no species entered prints its subtype label.
+   (Repair, 2026-12-13: the definition was dropped from this tree while
+   its call in buildCatchesReport survived — every catches export and
+   the all-reports ZIP threw on it. Restored verbatim; the beta-parity
+   port found it, and build 148 shipped with the call and no helper.) */
+function catchSpeciesLabel(l) {
+  return (l.otherType && !l.species) ? (OTHER_LABELS[l.otherType] || 'Other event') : (l.species || '');
+}
 /* The catches report as {fname, rows} — the single generator behind both
    the Export catches button and the all-reports ZIP (item 17), so the
    file inside the ZIP is the very file this button downloads. */
