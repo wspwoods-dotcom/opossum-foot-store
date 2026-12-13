@@ -3092,8 +3092,8 @@ function trapModValues() {
 }
 /* Optional Modifications section. `v` carries trapMods (array) + panSize + jawShape + jawClose.
    forceCheck lists custom mods to check immediately (just added). */
-function renderModsHtml(t, v, forceCheck) {
-  var pre = t === 'Foothold' ? FOOTHOLD_MODS : (t === 'Bodygrip / Conibear' ? BODYGRIP_MODS : []);
+function renderModsHtml(fam, v, forceCheck) {
+  var pre = fam === 'Foothold' ? FOOTHOLD_MODS : (fam === 'Bodygrip / Conibear' ? BODYGRIP_MODS : []);
   var saved = v.trapMods || [];
   var checked = {};
   saved.forEach(function (m) {
@@ -4945,7 +4945,11 @@ function openSetForm(coords, setId) {
   var s = setId ? getSet(setId) : null;
   /* Carry-forward: a new set starts as a copy of the last set on this line —
      same rig, next number. Name still gets the smart number; status/date stay fresh. */
-  var tmpl = s ? null : lastSetOnLine();
+  /* 2026-12-12 (Tanner): Settings → "New set starts". Blank opens the
+     form with no template at all — the way the first set on a line
+     opens. Carry over (the default) is the standing behaviour. Edit mode
+     never consults the choice: s is set, so tmpl stays null either way. */
+  var tmpl = s ? null : (Store.data.newSetStart === 'blank' ? null : lastSetOnLine());
   /* Q162 (2026-10-06): Tanner — a field toggled off in Settings carries
      nothing forward: the new set starts blank there even when the last set
      had a value. Edit mode is untouched (it shows the set's real data). */
@@ -13544,6 +13548,19 @@ function enterMain() {
   if (langSel) {
     langSel.value = Store.data.lang || appLang();
     langSel.onchange = function () { applyLanguage(this.value); };
+  }
+  /* 2026-12-12 (Tanner): "New set starts" — a global two-way choice,
+     saved on Store.data like the toggles above. Default 'carry' (the
+     standing carry-forward); 'blank' opens every new set empty.
+     openSetForm reads it; Edit Set never does. */
+  var nsSel = $('settings-newset');
+  if (nsSel) {
+    nsSel.value = Store.data.newSetStart === 'blank' ? 'blank' : 'carry';
+    nsSel.onchange = function () {
+      Store.data.newSetStart = this.value === 'blank' ? 'blank' : 'carry';
+      Store.save();
+      toast(this.value === 'blank' ? 'New sets will start blank.' : 'New sets will carry over the last set.');
+    };
   }
   /* gw: tag records toggle — off hides the catch-sheet Tag section and
      My Tags everywhere; stored records are never deleted. Default on. */

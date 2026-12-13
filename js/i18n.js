@@ -3752,3 +3752,31 @@ Object.assign(I18N.es, {
   'disclosure.continue': 'Continuar',
   'disclosure.notnow': 'Ahora no'
 });
+
+/* 2026-12-12: Settings → "New set starts" — the two-way choice between
+   carrying the last set forward into a new set and opening blank.
+   (Ported from the Canada beta's ca24 build, same day.) */
+Object.assign(I18N.en, {
+  'settings.newset.label': 'New set starts',
+  'settings.newset.carry': 'Carry over last set',
+  'settings.newset.blank': 'Blank',
+  'settings.newset.note': "Carry over opens a new set with the last set's trap, bait and lure already filled in. Blank opens every new set empty. Editing a set always shows that set's own values.",
+  'settings.newset.toast.carry': 'New sets will carry over the last set.',
+  'settings.newset.toast.blank': 'New sets will start blank.'
+});
+Object.assign(I18N.fr, {
+  'settings.newset.label': "Début d'un nouveau piège",
+  'settings.newset.carry': 'Reprendre le dernier piège',
+  'settings.newset.blank': 'Vide',
+  'settings.newset.note': "Reprendre ouvre un nouveau piège avec le piège, l'appât et le leurre du dernier déjà remplis. Vide ouvre chaque nouveau piège sans rien. Modifier un piège montre toujours ses propres valeurs.",
+  'settings.newset.toast.carry': 'Les nouveaux pièges reprendront le dernier piège.',
+  'settings.newset.toast.blank': 'Les nouveaux pièges commenceront vides.'
+});
+Object.assign(I18N.es, {
+  'settings.newset.label': 'Inicio de una nueva trampa',
+  'settings.newset.carry': 'Continuar con la última trampa',
+  'settings.newset.blank': 'En blanco',
+  'settings.newset.note': 'Continuar abre una nueva trampa con la trampa, el cebo y el señuelo de la última ya completados. En blanco abre cada nueva trampa vacía. Al editar una trampa siempre se muestran sus propios valores.',
+  'settings.newset.toast.carry': 'Las nuevas trampas continuarán con la última trampa.',
+  'settings.newset.toast.blank': 'Las nuevas trampas empezarán en blanco.'
+});
