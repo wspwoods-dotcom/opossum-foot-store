@@ -466,6 +466,13 @@ var Markers = (function () {
       var mk = { id: formCtx.pendingId || uid('mk'), cat: pendingKind.cat, ref: pendingKind.ref, fam: pendingKind.fam, name: pendingKind.name, label: ownName, note: '', noteLog: entries, createdAt: Date.now(), lineId: (activeLine() || {}).id || null };
       syncMkNotesText(mk);
       if (formCtx.mode === 'area') mk.poly = formCtx.poly; else { mk.lat = formCtx.latlng.lat; mk.lng = formCtx.latlng.lng; }
+      /* Free-tier marker measure (2026-12-12, Tanner): the store gate
+         stands at this door too, in the set gate's exact spot — right
+         before the record lands. A locked app at three dozen markers
+         on the line stops at the unlock sheet; nothing is pushed.
+         Edits never reach this branch, and markers already past the
+         measure are never taken away. */
+      if (typeof Unlock !== 'undefined' && !Unlock.gateNewMarker(mk.lineId)) return;
       data().push(mk);
       formCtx.editId = mk.id;
       formCtx.pendingId = null; /* adopted — the staged memos' owner is a real marker now */
