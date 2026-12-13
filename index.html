@@ -72,6 +72,11 @@
     <div class="cb-text">
       <div class="cb-county" id="cb-county">County unknown</div>
       <div class="cb-state" id="cb-state">Tap the crosshair to locate</div>
+      <!-- iv (2026-12-09, Tanner): sunrise/sunset for the day, under the
+           county line — computed on the phone from the location and the
+           date, no connection needed. Toggleable in Feature Toggles.
+           (Ported to the store tree 2026-12-12.) -->
+      <div class="cb-sun" id="cb-sun" hidden></div>
     </div>
     <span class="smb-chip smb-chip-ktp"><img src="assets/sponsors/kansas-trapline.png" alt="Kansas Trapline Products"></span>
   </div>
@@ -109,7 +114,7 @@
 <div id="sel-hint">Tap sets on the map to pick them, or use Pick from list.</div>
   <div id="place-bar"><span>Drag the pin onto the exact spot.</span><button class="btn-small btn-primary" id="btn-place-ok" type="button"><img class="pb-ic" src="assets/icons/check.png" alt="">Looks right</button><button class="btn-small btn-ghost" id="btn-place-cancel" type="button" aria-label="Cancel"><img class="pb-ic" src="assets/icons/x.png" alt=""></button></div>
   <!-- B26: home-ground picker — two clear choices, not steps; cancel stays inline; tight bar -->
-  <div id="home-bar"><span id="home-bar-prompt">Where's your home ground?</span><div class="home-bar-actions"><div class="home-jump-row" id="home-jump-row"><input id="home-zip" class="zip-jump" type="text" inputmode="numeric" maxlength="5" placeholder="ZIP" aria-label="Jump to ZIP code" autocomplete="off"><button class="btn-small btn-secondary" id="btn-home-zip" type="button">Go</button></div><button class="btn-small btn-primary" id="btn-home-ok" type="button" hidden>Set home here</button><button class="sheet-x" id="btn-home-cancel" type="button" aria-label="Cancel"><img class="pb-ic" src="assets/icons/x.png" alt=""></button></div><div class="home-city-row"><input id="home-city" class="city-jump" type="text" placeholder="Or type a city…" aria-label="Jump to a city" autocomplete="off"><div id="home-city-matches" class="city-matches" hidden></div></div></div>
+  <div id="home-bar"><span id="home-bar-prompt">Where's your home ground?</span><div class="home-bar-actions"><div class="home-jump-row" id="home-jump-row"><input id="home-zip" class="zip-jump" type="text" inputmode="numeric" maxlength="5" placeholder="ZIP" aria-label="Jump to ZIP code" autocomplete="off"><button class="btn-small btn-secondary" id="btn-home-zip" type="button">Go</button></div><button class="btn-small btn-primary" id="btn-home-ok" type="button" hidden>Set home here</button><button class="sheet-x" id="btn-home-cancel" type="button" aria-label="Cancel"><img class="pb-ic" src="assets/icons/x.png" alt=""></button></div><div class="home-city-wrap"><div class="home-city-row"><input id="home-city" class="city-jump" type="text" placeholder="Or type a city…" aria-label="Jump to a city" autocomplete="off"><button class="btn-small btn-secondary" id="btn-home-city" type="button">Go</button><div id="home-city-matches" class="city-matches" hidden></div></div></div></div>
   <div id="locate-hint">Finding you… tap the crosshair again to cancel.</div>
 
   <!-- MAP PANE -->
@@ -490,6 +495,16 @@
              pane-licenses below, same id, same Store.data.trapTag. -->
         <p class="dim" id="settings-home-status" style="margin:12px 0 8px">Not set — the map opens on your trapping state.</p>
         <button class="btn-secondary" id="btn-change-home" type="button">Change home location</button>
+        <!-- i18n (2026-12-01): language — the label names all three languages
+             so a reader in any of them can find the switch. Lives in the
+             Where You Trap card, under Home, always visible. -->
+        <label class="field" for="settings-lang" style="margin-top:12px">Language / Langue / Idioma</label>
+        <select id="settings-lang">
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="es">Español</option>
+        </select>
+        <p class="dim" style="margin-top:8px">The app follows this language — interface, guide, and legal notices. Season data stays in its published language.</p>
       </div>
       <!-- Q91 (2026-10-01): Tanner — trap check alerts live in Feature Toggles now. -->
       <!-- Q53 home ground now lives in the Where You Trap card (Q90) -->
@@ -539,6 +554,7 @@
         <p class="dim" style="margin:-6px 0 10px">Shows current conditions and the next 12 hours on the map chip, and attaches the weather to new sets and catches on its own. Sends your coordinates to Open-Meteo for the forecast — needs a connection.</p>
         <label class="checkline"><input type="checkbox" id="settings-windarrows"> Wind arrows on set pins</label>
         <p class="dim" style="margin:-6px 0 10px">A small arrow at the edge of each set pin points downwind — the way your scent carries. Arrows show when you're zoomed in close, and use live wind when you're online.</p>
+        <label class="checkline"><input type="checkbox" id="settings-sun" checked> Sunrise &amp; sunset</label>
         <!-- 2026-11-25 (Tanner's ruling): the two coordinate switches moved
              here from Your Privacy — a switch lives with the switches. The
              privacy explainer stays prose in its own section and points
@@ -801,7 +817,7 @@
     <div class="sheet-head"><h2>Tracking needs &lsquo;Always&rsquo;</h2><button class="sheet-x" data-close type="button">×</button></div>
     <div class="sheet-body">
       <p>Your location is set to &lsquo;While Using the App&rsquo;, so the iPhone stops your track a couple of blocks after the screen locks. For Opossum Foot to record your whole line with the phone in your pocket, it needs &lsquo;Always&rsquo;:</p>
-      <p>1. Open the iPhone&rsquo;s own Settings — the gray gear, outside this app.<br>
+      <p data-i18n-key="trackperm.steps">1. Open the iPhone&rsquo;s own Settings — the gray gear, outside this app.<br>
       2. Scroll down to the list of apps and tap Opossum Foot.<br>
       3. Tap Location, then tap Always.</p>
       <p class="dim">Your records still stay on your phone. &lsquo;Always&rsquo; only lets the app keep recording while the screen is off.</p>
@@ -1343,6 +1359,7 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/season-data.js"></script>
 <script src="js/gap-data.js"></script>
 <script src="js/guide-content.js"></script>
