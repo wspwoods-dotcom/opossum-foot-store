@@ -15,7 +15,7 @@ var STATES = [
   { code: "AR", name: "Arkansas", file: "arkansas-2026-27.json", provisional: false },
   { code: "CA", name: "California", file: "california-2026-27.json", provisional: false },
   { code: "CO", name: "Colorado", file: "colorado-2026-27.json", provisional: false },
-  { code: "CT", name: "Connecticut", file: "connecticut-2026-27.json", provisional: true },
+  { code: "CT", name: "Connecticut", file: "connecticut-2026-27.json", provisional: false },
   { code: "DE", name: "Delaware", file: "delaware-2026-27.json", provisional: false },
   { code: "FL", name: "Florida", file: "florida-2026-27.json", provisional: false },
   { code: "GA", name: "Georgia", file: "georgia-2026-27.json", provisional: false },
@@ -60,7 +60,7 @@ var STATES = [
   { code: "WI", name: "Wisconsin", file: "wisconsin-2026-27.json", provisional: false },
   { code: "WY", name: "Wyoming", file: "wyoming-2026-27.json", provisional: false }
 ];
-var REMINDER_LINE = 'Reminder only — always verify with your state agency and local ordinances.';
+var REMINDER_LINE = t('reminder.line'); /* i18n: follows the app language; refreshed by applyLanguage */
 var APP_VERSION = '1.0.0';
 /* Demo mode (?demo=1): seeds fictional data on a FRESH install only, for
    screenshots and in-person demos. Never touches existing data. */
@@ -92,9 +92,13 @@ var Store = {
       if (!t || typeof t !== 'object') return;
       if (!lineById(tripD, t.lineId)) t.lineId = tripLineId;
     });
+    /* i18n: language — i18n.js resolved the default at script load
+       (explicit stored choice, else device fr/es, else en). An explicit
+       Settings choice (langSet) is never overridden here. */
+    if (this.data.langSet && I18N_LANGS.indexOf(this.data.lang) >= 0) setAppLang(this.data.lang);
+    else this.data.lang = appLang(); /* auto-resolved default — follows i18n.js */
     normalizeLandowners(this.data); /* Q52: landowner notebook records */
     normalizeHome(this.data); /* Q53: home ground */
-    normalizeLineGround(this.data); /* Item 7: per-line ZIP + pending map jump */
     /* Q183 (2026-10-14): weather defaults ON for a fresh install — the
        Surface's blank copy surprised Tanner with the chip missing. This
        fill only fires when the key is absent, so existing installs keep
@@ -430,7 +434,7 @@ function pad(n) { return (n < 10 ? '0' : '') + n; }
 function weekdayOf(iso) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
   if (!m) return '';
-  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { weekday: 'long' });
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(appLocale(), { weekday: 'long' });
 }
 function updateDateDOW(inputId, spanId) {
   /* Tanner 2026-10-01: the weekday sits on its own line below the date field,
@@ -444,7 +448,7 @@ function fmtDate(iso) {
   var p = iso.split('-');
   if (p.length !== 3) return iso;
   var d = new Date(p[0] * 1, p[1] * 1 - 1, p[2] * 1);
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /* Fur season runs fall -> spring: Aug+ belongs to the season starting that year. */
@@ -465,9 +469,23 @@ function prevSeasonLabel(label) {
 }
 
 var toastTimer = null;
+/* ca9: toasts translate by exact match first; dynamic toasts built as
+   'Fixed prefix' + name/count fall back to the longest matching
+   toastfrag.* prefix, keeping the dynamic tail untouched. */
+function toastText(msg) {
+  var exact = tEn(msg);
+  if (exact !== msg || appLang() === 'en') return exact;
+  var best = null, bestLen = -1;
+  for (var k in I18N.en) {
+    if (k.indexOf('toastfrag.') !== 0) continue;
+    var en = I18N.en[k];
+    if (en && msg.indexOf(en) === 0 && en.length > bestLen) { best = k; bestLen = en.length; }
+  }
+  return best ? t(best) + msg.slice(bestLen) : msg;
+}
 function toast(msg) {
   var t = $('toast');
-  t.textContent = msg;
+  t.textContent = toastText(msg);
   t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3200);
@@ -524,6 +542,10 @@ function showModal(html) {
   $('modal').classList.remove('sheet-dress'); /* gx: the bulk family's sheet dress is opt-in per open, same pattern */
   $('modal').classList.remove('form-dock'); /* Item 21: the docked dress is opt-in per open, same pattern */
   $('modal').classList.add('show');
+  /* ca8/2026-12-01 (Tanner): every sheet opens at the TOP — the card is the
+     scrolling element and kept the last sheet's offset, so a detail opened
+     at its bottom with the animal's name above the fold. */
+  $('modal-card').scrollTop = 0;
 }
 /* Item 21 (2026-11-25): a tall FORM modal opens docked — the html is
    the form's own, restructured as a .modal-scroll region (title +
@@ -538,9 +560,10 @@ function showDockedModal(html) {
 }
 function closeModal() { $('modal').classList.remove('show'); $('modal').classList.remove('form-dock'); }
 function confirmModal(title, body, okLabel, onOk) {
+  title = tEn(title); body = tEn(body); okLabel = tEn(okLabel); /* ca9 */
   showModal(
     '<h3>' + esc(title) + '</h3><p>' + body + '</p>' +
-    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
+    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
     '<button class="btn-danger" id="m-ok" type="button">' + esc(okLabel) + '</button></div>'
   );
   $('m-cancel').onclick = closeModal;
@@ -605,9 +628,9 @@ var DOMESTIC_REMINDERS = {
 /* Full domestic-animal notes line for the active state: base explainer plus
    the state-specific reminder when one exists, else the generic line. */
 function domesticNotes() {
-  var base = 'Domestic animals (cats, dogs, etc.) are not regulated game species — no season or bag limit applies. ';
   var r = DOMESTIC_REMINDERS[activeStateCode()];
-  return base + (r || 'Some states require trappers to report domestic-animal catches; check your state regulations.');
+  if (r) return t('domestic.base') + ' ' + r;
+  return t('domestic.note');
 }
 function stateSpecies() {
   var d = stateData();
@@ -647,7 +670,98 @@ var SPECIES_ICONS = {
   'Gray (timber) wolf': 'wolf',
   'Spotted skunk (civet cat)': 'spotted-skunk',
   'North American river otter': 'otter',
-  'Bobcat': 'bobcat'
+  'Bobcat': 'bobcat',
+  /* Variant wordings of the 16 originals (2026-12-04 icon audit, Class A):
+   * the same animals under other states' regulation names. Grouped entries
+   * take the family icon, following the Canada tree's precedent. */
+  'American beaver (closed areas)': 'beaver',
+  'American beaver (closure areas)': 'beaver',
+  'Beaver': 'beaver',
+  'Cascade red fox': 'red-fox',
+  'Fox': 'red-fox',
+  'Fox (all species)': 'red-fox',
+  'Foxes (all species)': 'red-fox',
+  'Red fox (includes all color phases found in Idaho)': 'red-fox',
+  'Red fox (including cross, black, and silver color phases)': 'red-fox',
+  'Gray wolf': 'wolf',
+  'Gray wolf (Deckard Flats to Trail Creek closure area)': 'wolf',
+  'Gray wolf (inside Wolf Trophy Game Management Area)': 'wolf',
+  'Gray wolf (outside Wolf Trophy Game Management Area)': 'wolf',
+  'Gray wolf (public land, Units 48-49)': 'wolf',
+  'Mexican gray wolf': 'wolf',
+  'Mexican wolf': 'wolf',
+  'Groundhog': 'groundhog',
+  'Woodchuck': 'groundhog',
+  'Woodchuck (Groundhog)': 'groundhog',
+  'Woodchuck (groundhog)': 'groundhog',
+  'Least weasel': 'weasel',
+  'Long-tailed weasel': 'weasel',
+  'Short-tailed weasel': 'weasel',
+  'Short-tailed weasel (ermine)': 'weasel',
+  'Weasel (Least and Long-tailed)': 'weasel',
+  'Weasel (least and short-tailed)': 'weasel',
+  'Weasel (least, short-tailed/ermine, long-tailed)': 'weasel',
+  'Weasels (all species)': 'weasel',
+  'Mink': 'mink',
+  'North American river otter (closure areas)': 'otter',
+  'River otter': 'otter',
+  'River otter (closed counties)': 'otter',
+  'Opossum': 'opossum',
+  'Badger': 'badger',
+  'Skunk': 'striped-skunk',
+  'Skunk (all species)': 'striped-skunk',
+  'Skunks (all species)': 'striped-skunk',
+  'Spotted skunk': 'spotted-skunk',
+  'Western spotted skunk': 'spotted-skunk',
+  /* Animals whose finished art was ported from the Canada tree
+   * (2026-12-04 icon audit, Class P). NV 'Kit fox (swift fox)' follows its
+   * scientific name (Vulpes velox = swift fox), per the audit. */
+  'Fisher': 'fisher',
+  'Fisher (closed FMUs)': 'fisher',
+  'Canada lynx': 'lynx',
+  'Lynx': 'lynx',
+  'American marten': 'marten',
+  'American marten (Kuiu Island)': 'marten',
+  'American marten (closed areas)': 'marten',
+  'Marten': 'marten',
+  'Pacific marten': 'marten',
+  'Pine marten': 'marten',
+  'Cougar': 'cougar',
+  'Mountain lion': 'cougar',
+  'Mountain lion (Unit 2)': 'cougar',
+  'Mountain lion (cougar)': 'cougar',
+  'Wolverine': 'wolverine',
+  'Wolverine (Unit 10)': 'wolverine',
+  'Black-footed ferret': 'black-footed-ferret',
+  'Kit fox (swift fox)': 'swift-fox',
+  'Swift fox': 'swift-fox',
+  'Arctic fox (white and blue color phases)': 'arctic-fox',
+  'Black bear': 'black-bear',
+  'Red squirrel': 'red-squirrel',
+  'Gray squirrel': 'gray-squirrel',
+  'Snowshoe hare': 'snowshoe-hare',
+  'Sea otter': 'sea-otter',
+  'Flying squirrel': 'northern-flying-squirrel',
+  'Squirrel and marmot (red, flying, and ground (parka) squirrels; marmots and woodchucks)': 'marmot',
+  /* Class B (2026-12-04 icon audit): animals that had no art in either
+   * tree; new silhouettes drawn in the set's format and approved by
+   * Tanner (coatimundi and armadillo flattened to plain silhouettes;
+   * the ringtail keeps its tail bands, on the raccoon precedent). */
+  'Armadillo': 'armadillo',
+  'Black-tailed jackrabbit': 'black-tailed-jackrabbit',
+  'Coatimundi': 'coatimundi',
+  'Cottontail rabbit': 'cottontail-rabbit',
+  'Jaguar': 'jaguar',
+  'Kit fox': 'kit-fox',
+  'North American porcupine': 'porcupine',
+  'Porcupine': 'porcupine',
+  'Nutria': 'nutria',
+  'Ocelot': 'ocelot',
+  'Pika': 'pika',
+  'Ring-tailed cat': 'ringtail',
+  'Ringtail': 'ringtail',
+  'Round-tailed muskrat': 'round-tailed-muskrat',
+  'White-tailed jackrabbit': 'white-tailed-jackrabbit',
 };
 function speciesIcon(name, cls) {
   var slug = SPECIES_ICONS[name];
@@ -662,29 +776,23 @@ function parseISODate(s) {
 /* Returns { inSeason, badge, badgeClass, label, limits, seasonNote }.
    NEVER blocks logging — the app warns, it does not forbid. */
 function speciesSeasonInfo(sp, refDate) {
-  /* A trapper-named animal (the Other animal door): not in the state list,
-     so no season or bag limit applies in the app — always loggable. */
-  if (sp.custom) {
-    return { inSeason: true, badge: 'Not regulated', badgeClass: 'yearround', limits: null,
-      seasonNote: 'Not a species in the state list — it is logged under the name you gave it.' };
-  }
   /* Domestic animal is not a regulated species — always loggable, never
      flagged out-of-season, never triggers a season reminder. */
   if (sp.domestic || sp.season_status === 'exempt') {
-    return { inSeason: true, badge: 'Not regulated', badgeClass: 'yearround', limits: null,
-      seasonNote: 'Domestic animals (cats, dogs, etc.) are not regulated game species — no season or bag limit applies. Some states require reporting a domestic-animal catch; check your state regulations.' };
+    return { inSeason: true, badge: t('badge.notregulated'), badgeClass: 'yearround', limits: null,
+      seasonNote: t('domestic.seasonnote') };
   }
   var today = refDate ? parseISODate(refDate) : new Date();
   today.setHours(0, 0, 0, 0);
-  var res = { inSeason: false, badge: 'Out of season', badgeClass: 'outseason', limits: null, seasonNote: '' };
+  var res = { inSeason: false, badge: t('badge.outofseason'), badgeClass: 'outseason', limits: null, seasonNote: '' };
   var status = sp.season_status;
   if (status === 'closed') {
-    res.badge = 'Closed season'; res.badgeClass = 'closed';
-    res.seasonNote = sp.notes || 'Closed season.';
+    res.badge = t('badge.closed'); res.badgeClass = 'closed';
+    res.seasonNote = sp.notes || t('badge.closed') + '.';
     return res;
   }
   if (status === 'continuous') {
-    res.inSeason = true; res.badge = 'Year-round'; res.badgeClass = 'yearround';
+    res.inSeason = true; res.badge = t('badge.yearround'); res.badgeClass = 'yearround';
     var s0 = (sp.seasons || [])[0];
     if (s0 && s0.bag_limits) res.limits = s0.bag_limits;
     return res;
@@ -700,12 +808,12 @@ function speciesSeasonInfo(sp, refDate) {
     }
   });
   if (matched) {
-    res.inSeason = true; res.badge = 'In season'; res.badgeClass = 'inseason';
+    res.inSeason = true; res.badge = t('badge.inseason'); res.badgeClass = 'inseason';
     res.limits = matched.bag_limits || null;
     res.seasonNote = matched.notes || '';
   } else {
-    res.badge = 'Out of season'; res.badgeClass = 'outseason';
-    res.seasonNote = 'Not in an open date range today.';
+    res.badge = t('badge.outofseason'); res.badgeClass = 'outseason';
+    res.seasonNote = t('notrange');
   }
   return res;
 }
@@ -722,12 +830,12 @@ function findSpecies(name) {
    held live, 'released' = let go, 'transported' = transported and released
    elsewhere. Logs saved before any disposition existed are treated as 'kept'. */
 function dispLabel(d) {
-  if (d === 'released') return 'Released';
-  if (d === 'kept-alive') return 'Kept alive';
-  if (d === 'transported') return 'Transported';
-  if (d === 'discarded') return 'Discarded';
+  if (d === 'released') return t('disp.released');
+  if (d === 'kept-alive') return t('disp.alive');
+  if (d === 'transported') return t('disp.transported');
+  if (d === 'discarded') return t('disp.discarded');
   if (d === 'none') return '—';
-  return 'Dispatched';
+  return t('disp.kept');
 }
 
 function dispBadge(d) {
@@ -752,19 +860,19 @@ function speciesSeasonTotal(name, seasonYear) {
    Public land". Land "all" carries no tag — the season runs everywhere. */
 function seasonMethodLand(s) {
   if (!s) return '';
-  var m = s.method === 'trapping' ? 'Trapping' : s.method === 'hunting' ? 'Hunting' : s.method === 'both' ? 'Trapping & hunting' : '';
-  var l = s.land_type === 'private' ? 'Private land' : s.land_type === 'public' ? 'Public land' : '';
+  var m = s.method === 'trapping' ? t('method.trapping') : s.method === 'hunting' ? t('method.hunting') : s.method === 'both' ? t('method.both') : '' ;
+  var l = s.land_type === 'private' ? t('land.private') : s.land_type === 'public' ? t('land.public') : '';
   return [m, l].filter(Boolean).join(' · ');
 }
 function limitText(limits) {
   if (!limits) return '';
   var parts = [];
-  if (limits.season_bag) parts.push('season bag ' + limits.season_bag);
-  if (limits.daily_bag) parts.push('daily bag ' + limits.daily_bag);
-  if (limits.possession_limit) parts.push('possession ' + limits.possession_limit);
-  var t = parts.join(' · ');
-  if (limits.limit_notes) t += (t ? ' — ' : '') + limits.limit_notes;
-  return t;
+  if (limits.season_bag) parts.push(t('limit.seasonbag') + ' ' + limits.season_bag);
+  if (limits.daily_bag) parts.push(t('limit.dailybag') + ' ' + limits.daily_bag);
+  if (limits.possession_limit) parts.push(t('limit.possession') + ' ' + limits.possession_limit);
+  var txt = parts.join(' · ');
+  if (limits.limit_notes) txt += (txt ? ' — ' : '') + limits.limit_notes;
+  return txt;
 }
 
 /* ================= 5. REVERSE GEOCODING (county + state) ================= */
@@ -844,10 +952,70 @@ function setCountyBanner(info) {
     $('cb-state').textContent = info.stateName ? info.stateName.toUpperCase() : '';
   } else {
     banner.classList.add('unknown');
-    $('cb-county').textContent = 'County unknown';
-    $('cb-state').textContent = 'Tap the crosshair to locate';
+    $('cb-county').textContent = t('div.unknown', { term: 'County' });
+    $('cb-state').textContent = t('banner.locate');
   }
   fitCountyName();
+  updateSunLine(); /* iv: the sun line follows the same ground (ported 2026-12-12) */
+}
+
+/* ---- iv (2026-12-09, Tanner): sunrise & sunset under the county
+   banner, figured ON THE PHONE from the location and the date — the
+   standard NOAA solar approximation, good to a couple of minutes,
+   no connection and no lookup service. The anchor is the last GPS fix,
+   else the line's home ground, else where the map is standing. Off in
+   Feature Toggles (Store.data.sunOn) and the line is simply not there.
+   Polar day/night (no rise or no set) hides the line rather than
+   printing a wrong time. */
+function sunTimesFor(lat, lng, date) {
+  var rad = Math.PI / 180;
+  var start = new Date(date.getFullYear(), 0, 0);
+  var doy = Math.floor((date - start) / 86400000);
+  var lngHour = lng / 15;
+  function calc(isRise) {
+    var t = doy + (((isRise ? 6 : 18) - lngHour) / 24);
+    var M = (0.9856 * t) - 3.289;
+    var L = (M + 1.916 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad) + 282.634) % 360;
+    if (L < 0) L += 360;
+    var RA = Math.atan(0.91764 * Math.tan(L * rad)) / rad;
+    if (RA < 0) RA += 360;
+    RA += (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90);
+    RA /= 15;
+    var sinDec = 0.39782 * Math.sin(L * rad);
+    var cosDec = Math.cos(Math.asin(sinDec));
+    var cosH = (Math.cos(90.833 * rad) - (sinDec * Math.sin(lat * rad))) / (cosDec * Math.cos(lat * rad));
+    if (cosH > 1 || cosH < -1) return null; /* the sun never rises or never sets today */
+    var H = (isRise ? 360 - Math.acos(cosH) / rad : Math.acos(cosH) / rad) / 15;
+    var T = H + RA - (0.06571 * t) - 6.622;
+    var UT = T - lngHour;
+    UT = ((UT % 24) + 24) % 24;
+    return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) + Math.round(UT * 3600000));
+  }
+  var rise = calc(true), set = calc(false);
+  return (rise && set) ? { rise: rise, set: set } : null;
+}
+function fmtSunTime(d) {
+  try { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  catch (e) { return d.toTimeString().slice(0, 5); }
+}
+function sunAnchor() {
+  if (typeof lastFix !== 'undefined' && lastFix && isFinite(+lastFix.lat) && isFinite(+lastFix.lng)) {
+    return { lat: +lastFix.lat, lng: +lastFix.lng };
+  }
+  var h = (typeof homeLatLng === 'function') ? homeLatLng() : null;
+  if (h && isFinite(+h.lat) && isFinite(+h.lng)) return { lat: +h.lat, lng: +h.lng };
+  if (typeof map !== 'undefined' && map) { var c = map.getCenter(); return { lat: c.lat, lng: c.lng }; }
+  return null;
+}
+function updateSunLine() {
+  var el = $('cb-sun');
+  if (!el) return;
+  if (!Store.data || Store.data.sunOn === false) { el.hidden = true; el.textContent = ''; return; }
+  var a = sunAnchor();
+  var st = a ? sunTimesFor(a.lat, a.lng, new Date()) : null;
+  if (!st) { el.hidden = true; return; }
+  el.textContent = t('banner.sun', { rise: fmtSunTime(st.rise), set: fmtSunTime(st.set) });
+  el.hidden = false;
 }
 
 /* fq (2026-11-14, Tanner): the county name must shrink to fit on ONE line
@@ -943,8 +1111,7 @@ function checkStateMismatch(info) {
     var here = null, sel = stateEntry(tcode);
     for (var i = 0; i < STATES.length; i++) if (STATES[i].code === info.stateCode) here = STATES[i];
     $('state-alert-text').textContent =
-      'You appear to be in ' + (here ? here.name : info.stateCode) +
-      ', but your trapping state is ' + (sel ? sel.name : tcode) + '.';
+      t('statealert.text', { here: (here ? here.name : info.stateCode), sel: (sel ? sel.name : tcode) });
     bar.classList.add('show');
   } else {
     bar.classList.remove('show');
@@ -954,15 +1121,15 @@ function checkStateMismatch(info) {
 /* ---- weather (Open-Meteo, keyless, US units) ---- */
 function weatherCodeText(c) {
   c = c * 1;
-  if (c === 0) return 'Clear';
-  if (c <= 3) return 'Partly cloudy';
-  if (c <= 48) return 'Fog';
-  if (c <= 57) return 'Drizzle';
-  if (c <= 67) return 'Rain';
-  if (c <= 77) return 'Snow';
-  if (c <= 82) return 'Showers';
-  if (c <= 86) return 'Snow showers';
-  return 'Thunderstorm';
+  if (c === 0) return t('wx.clear');
+  if (c <= 3) return t('wx.partly');
+  if (c <= 48) return t('wx.fog');
+  if (c <= 57) return t('wx.drizzle');
+  if (c <= 67) return t('wx.rain');
+  if (c <= 77) return t('wx.snow');
+  if (c <= 82) return t('wx.showers');
+  if (c <= 86) return t('wx.snowshowers');
+  return t('wx.thunder');
 }
 function windCompass(deg) {
   var dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -970,9 +1137,9 @@ function windCompass(deg) {
 }
 function weatherText(w) {
   if (!w) return '—';
-  var t = Math.round(w.temp) + '°F · ' + windCompass(w.windDir) + ' ' + Math.round(w.windSpeed) + ' mph';
-  if (w.precip > 0) t += ' · ' + w.precip.toFixed(2) + ' in precip';
-  return weatherCodeText(w.code) + ' · ' + t;
+  var txt = Math.round(w.temp) + '°F · ' + windCompass(w.windDir) + ' ' + Math.round(w.windSpeed) + ' mph';
+  if (w.precip > 0) txt += ' · ' + w.precip.toFixed(2) + t('wx.precip.in');
+  return weatherCodeText(w.code) + ' · ' + txt;
 }
 function fetchWeather(lat, lng, cb) {
   if (!Store.data.weatherOn || lat == null || lng == null) { cb(null); return; }
@@ -1028,6 +1195,8 @@ function weatherEmoji(c) {
   return '⛈️';
 }
 function hourLabel(iso) {
+  var d = new Date(iso); /* ca9: the locale's own hour style */
+  if (!isNaN(d)) return d.toLocaleTimeString(appLocale(), { hour: 'numeric' }).replace(/\s/g, '');
   var h = parseInt(iso.slice(11, 13), 10);
   var ap = h >= 12 ? 'p' : 'a';
   h = h % 12; if (h === 0) h = 12;
@@ -1035,9 +1204,9 @@ function hourLabel(iso) {
 }
 function timeAgo(ts) {
   var m = Math.round((Date.now() - ts) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return m + ' min ago';
-  return Math.round(m / 60) + ' hr ago';
+  if (m < 1) return t('wx.justnow');
+  if (m < 60) return m + t('wx.minago');
+  return Math.round(m / 60) + t('wx.hrago');
 }
 function getTabFix(cb) {
   if (typeof lastFix !== 'undefined' && lastFix && lastFix.lat != null) { cb(lastFix); return; }
@@ -1054,37 +1223,37 @@ function getTabFix(cb) {
 }
 function paintWeather(j, staleNote) {
   var c = j.current, now = $('weather-now');
-  if (!c) { now.innerHTML = '<p class="dim">No weather data.</p>'; return; }
+  if (!c) { now.innerHTML = '<p class="dim">' + esc(t('wx.nodata')) + '</p>'; return; }
   updateWeatherChip(c);
   var hi = (j.daily && j.daily.temperature_2m_max) ? Math.round(j.daily.temperature_2m_max[0]) : null;
   var lo = (j.daily && j.daily.temperature_2m_min) ? Math.round(j.daily.temperature_2m_min[0]) : null;
   var h = '<div class="wx-temp">' + weatherEmoji(c.weather_code) + ' ' + Math.round(c.temperature_2m) + '°F</div>' +
-    '<div class="wx-cond">' + esc(weatherCodeText(c.weather_code)) + ' · feels like ' + Math.round(c.apparent_temperature) + '°F</div>' +
-    '<div class="wx-meta">Wind ' + windCompass(c.wind_direction_10m) + ' ' + Math.round(c.wind_speed_10m) + ' mph' +
-    ' · Humidity ' + c.relative_humidity_2m + '%' +
-    (c.precipitation > 0 ? ' · ' + c.precipitation.toFixed(2) + ' in precip' : '') +
-    (hi != null ? ' · High ' + hi + '° / Low ' + lo + '°' : '') + '</div>';
+    '<div class="wx-cond">' + esc(weatherCodeText(c.weather_code)) + t('wx.feels') + Math.round(c.apparent_temperature) + '°F</div>' +
+    '<div class="wx-meta">' + t('wx.wind') + windCompass(c.wind_direction_10m) + ' ' + Math.round(c.wind_speed_10m) + ' mph' +
+    t('wx.humidity') + c.relative_humidity_2m + '%' +
+    (c.precipitation > 0 ? ' · ' + c.precipitation.toFixed(2) + t('wx.precip.in') : '') +
+    (hi != null ? t('wx.high') + hi + '°' + t('wx.low') + lo + '°' : '') + '</div>';
   now.innerHTML = h;
   var rows = '', times = j.hourly.time, idx = 0;
   for (var i = 0; i < times.length; i++) if (times[i] <= c.time) idx = i;
   for (var k = 1; k <= 12 && idx + k < times.length; k++) {
-    var t = idx + k;
-    rows += '<div class="wx-hour"><span>' + hourLabel(times[t]) + '</span><span>' + weatherEmoji(j.hourly.weather_code[t]) + '</span>' +
-      '<span>' + Math.round(j.hourly.temperature_2m[t]) + '°F</span><span class="dim">' + j.hourly.precipitation_probability[t] + '% precip</span></div>';
+    var ti = idx + k;
+    rows += '<div class="wx-hour"><span>' + hourLabel(times[ti]) + '</span><span>' + weatherEmoji(j.hourly.weather_code[ti]) + '</span>' +
+      '<span>' + Math.round(j.hourly.temperature_2m[ti]) + '°F</span><span class="dim">' + j.hourly.precipitation_probability[ti] + '% ' + t('wx.precip') + '</span></div>';
   }
-  $('weather-hourly').innerHTML = rows || '<p class="dim">No hourly data.</p>';
+  $('weather-hourly').innerHTML = rows || '<p class="dim">' + esc(t('wx.nohourly')) + '</p>';
   /* ho (2026-11-21, Q257, Tanner): every freshness stamp names its own
      provider — a bare "just now" riding beside another provider's stale
      note read as a claim about the stale data ("53 hr ago · NWS just
      now"). A stamp may only ever describe the data its own provider
      fetched in this load. */
-  wxOmStamp = staleNote || 'Open-Meteo updated just now';
+  wxOmStamp = staleNote || t('wx.updated');
   paintWeatherUpdated();
 }
 function showCachedWeather(msg) {
   var c = Store.data.weatherTabCache;
   if (c && c.payload && c.payload.current) {
-    paintWeather(c.payload, msg + ' Showing last update from ' + timeAgo(c.at) + '.');
+    paintWeather(c.payload, msg + t('wx.showing') + timeAgo(c.at) + '.');
   } else {
     $('weather-now').innerHTML = '<p class="dim">' + esc(msg) + '</p>';
     $('weather-hourly').innerHTML = '';
@@ -1159,7 +1328,7 @@ function paintNWS(nws) {
   if (!aEl || !dEl) return;
   if (!nws) {
     aEl.style.display = 'none'; aEl.innerHTML = '';
-    dEl.innerHTML = '<p class="dim">National Weather Service forecast unavailable.</p>';
+    dEl.innerHTML = '<p class="dim">' + esc(t('wx.nwsunavail')) + '</p>';
     return;
   }
   if (nws.alerts && nws.alerts.length) {
@@ -1181,7 +1350,7 @@ function paintNWS(nws) {
       '<span>' + nwsEmoji(nwsIconCode(p.icon)) + ' ' + Math.round(p.temperature) + '°' + esc(p.temperatureUnit || 'F') + '</span></div>' +
       (p.shortForecast ? '<div class="dim">' + esc(p.shortForecast) + '</div>' : '') + '</div>';
   });
-  dEl.innerHTML = dh || '<p class="dim">No forecast data.</p>';
+  dEl.innerHTML = dh || '<p class="dim">' + esc(t('wx.nofc')) + '</p>';
 }
 /* Appends (or refreshes) the NWS freshness stamp on the sheet's updated line,
    preserving whatever Open-Meteo text is already there. */
@@ -1205,7 +1374,7 @@ function showCachedNWS() {
 function renderWeatherTab() {
   if (weatherTabBusy) return;
   weatherTabBusy = true;
-  $('weather-now').innerHTML = '<p class="dim">Loading weather…</p>';
+  $('weather-now').innerHTML = '<p class="dim">' + esc(t('wx.loading')) + '</p>';
   $('weather-hourly').innerHTML = '';
   wxOmStamp = ''; wxNwsStamp = '';
   paintWeatherUpdated();
@@ -1214,8 +1383,8 @@ function renderWeatherTab() {
   getTabFix(function (fix) {
     if (!fix) {
       weatherTabBusy = false;
-      $('weather-loc').textContent = 'Location unavailable.';
-      showCachedWeather('No location fix yet — open the Map tab and tap the crosshair, then come back.');
+      $('weather-loc').textContent = t('wx.locunavail');
+      showCachedWeather(t('wx.nofix'));
       showCachedNWS();
       return;
     }
@@ -1248,7 +1417,7 @@ function renderWeatherTab() {
         Store.save();
         paintWeather(j, null);
       } else {
-        showCachedWeather("Couldn't reach the weather service.");
+        showCachedWeather(t('wx.unreach'));
       }
     }
     try {
@@ -1319,6 +1488,7 @@ function applyFeatureToggles() {
   var wOn = !!Store.data.weatherOn;
   var wchip = $('weather-chip');
   if (wchip) wchip.style.display = wOn ? '' : 'none';
+  updateSunLine(); /* iv: the sun line follows its toggle and the ground */
   if (!wOn && $('sheet-weather') && $('sheet-weather').classList.contains('show')) closeSheets();
   /* Q8 + gb (2026-11-15): the mileage toggle stops NEW recording — it no
      longer hides records already made. The CSV export stays while any line
@@ -1379,7 +1549,7 @@ function updateBaitWarn() {
   var stName = code;
   for (var i = 0; i < STATES.length; i++) if (STATES[i].code === code) { stName = STATES[i].name; break; }
   if (head) {
-    head.innerHTML = '<span>Bait rule \u2014 ' + esc(stName) + '</span><span class="setsec-chev">\u203a</span>';
+    head.innerHTML = '<span>' + esc(t('sf.baitrule')) + ' \u2014 ' + esc(stName) + '</span><span class="setsec-chev">\u203a</span>';
     head.removeAttribute('hidden');
     head.classList.remove('open');
     head.onclick = function () {
@@ -2605,6 +2775,7 @@ function wireSetNameField() {
      list item), but it takes the same pill as every other field. */
   var btn = makeClearPill(wrap);
   btn.id = 'sf-name-clear';
+  btn.setAttribute('aria-label', t('aria.clearsetname')); /* ca9: the set-name pill carries its own label, as in the beta */
   btn.hidden = !inp.value;
   inp._clearPill = btn; inp._clearNoneFace = false; /* load-state refresh registry — see refreshClearPill */
   setNameClearBtn = btn;
@@ -2939,10 +3110,10 @@ function renderModsHtml(t, v, forceCheck) {
      when empty, open when there's something in it). */
   var hasContent = saved.length > 0 || (v.panSize && v.panSize !== 'Stock') || !!v.jawShape || !!v.jawClose || !!(forceCheck && forceCheck.length);
   var h = '<div class="setsec" id="setform-modssec"' + (hasContent ? ' data-has-content="1"' : '') + '>' +
-    '<button type="button" class="setsec-head" id="setform-modssec-head" data-sec="setform-modssec" aria-expanded="false"><span>Modifications <span class="dim">— optional</span></span><span class="setsec-chev" aria-hidden="true">›</span></button>' +
+    '<button type="button" class="setsec-head" id="setform-modssec-head" data-sec="setform-modssec" aria-expanded="false"><span>' + esc(t('sf.mods')) + ' <span class="dim">' + esc(t('common.optional2')) + '</span></span><span class="setsec-chev" aria-hidden="true">›</span></button>' +
     '<div class="setsec-body" id="setform-modssec-body" hidden>' +
-    '<div class="mods-hint">Work you did after buying the trap. Factory options are already in the model name above.</div>';
-  if (t === 'Foothold') {
+    '<div class="mods-hint">' + esc(t('sf.mods.hint')) + '</div>';
+  if (fam === 'Foothold') {
     /* ho (Q249): pan size is a combo field like the rest (was an
        Other-capable dropdown under Q55; typing is the hatch now). */
     var pv = v.panSize || 'Stock';
@@ -3121,7 +3292,7 @@ function fitMapToState() {
 function initMap() {
   if (map) { setTimeout(function () { map.invalidateSize(); }, 100); return; }
   if (typeof L === 'undefined') {
-    $('map').innerHTML = '<div class="empty"><div class="big">🗺</div>The map library could not load.<br>Check your connection and reopen.</div>';
+    $('map').innerHTML = '<div class="empty"><div class="big">🗺</div>' + esc(t('map.fail')) + '<br>' + esc(t('map.fail.tail')) + '</div>';
     return;
   }
   map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 22 }).setView([39.5, -98.35], 4);
@@ -3227,7 +3398,7 @@ function initMap() {
     L.DomEvent.disableClickPropagation(el);
     function paint() {
       link.textContent = baseLayers[baseIdx].icon;
-      link.setAttribute('aria-label', 'Map style: ' + baseLayers[baseIdx].name + '. Tap to change.');
+      link.setAttribute('aria-label', t('aria.mapstyle', { name: baseLayers[baseIdx].name }));
     }
     paint();
     L.DomEvent.on(link, 'click', function (e) {
@@ -3462,7 +3633,7 @@ function clearMeasure() {
 }
 function fmtMeasure(meters) {
   var ft = meters * 3.28084;
-  if (ft < 5280) return Math.round(ft).toLocaleString('en-US') + ' ft · ' + Math.round(ft / 3).toLocaleString('en-US') + ' yd';
+  if (ft < 5280) return Math.round(ft).toLocaleString(appLocale()) + ' ft · ' + Math.round(ft / 3).toLocaleString(appLocale()) + ' yd';
   return (ft / 5280).toFixed(2) + ' mi';
 }
 function measureTap(ll) {
@@ -3621,7 +3792,7 @@ function startHomePick() {
   /* Tanner 2026-10-01: no A/B choice — the GPS button duplicated the previous
      screen. Straight to pin drop: tap the map, drag the pin, tap OK. */
   $('home-bar').classList.add('show');
-  $('home-bar-prompt').textContent = 'Tap the map to drop your home pin, then drag it onto the exact spot.';
+  $('home-bar-prompt').textContent = t('home.prompt');
   $('btn-home-ok').hidden = true;
   var jr = $('home-jump-row'); if (jr) jr.style.display = ''; /* ho (Q265): the jump row returns for a fresh pick */
   setPlacingLock(true); /* B15: same modal lock as pin placement */
@@ -3652,8 +3823,10 @@ function homeZipJump() {
   if (z.length < 5) { toast('Type a 5-digit ZIP.'); return; }
   var ll = (typeof zipLookup === 'function') ? zipLookup(z) : null;
   if (!ll) { toast('That ZIP is not on the list — drag the map instead.'); return; }
-  if (map) map.setView([ll.lat, ll.lng], Math.min(map.getZoom(), 11));
-  $('home-bar-prompt').textContent = 'Jumped to ' + z + ' — tap the map to drop your home pin, then drag it onto the exact spot.';
+  /* iq: same zoom clamp as homeCityJump — the old line kept the current
+     zoom, so from a wide view the "jump" re-centred without ever arriving. */
+  if (map) map.setView([ll.lat, ll.lng], Math.min(Math.max(map.getZoom(), 11), 12));
+  $('home-bar-prompt').textContent = t('home.jumped', { place: z });
   toast('Jumped to ZIP ' + z + '.');
 }
 
@@ -3828,7 +4001,11 @@ function cityMatches(q) {
      tier, the user's own state comes first, then largest population
      (CITYDB is pre-sorted by population) — a trapper typing "jefferson"
      in Iowa means Jefferson, Iowa, not Jefferson City. */
-  var home = ((Store.data && Store.data.state) || '').toUpperCase();
+/* it (2026-12-04, sweep D1): rank by the ACTIVE LINE's state, falling
+     back to Store.data.state — mirroring the Canada tree. Onboarding
+     stores the pick on the line only, so the old line read a state that
+     was never written and own-state ranking never engaged. */
+  var home = ((typeof activeStateCode === 'function' && activeStateCode()) || (Store.data && Store.data.state) || '').toUpperCase();
   var exact = [], starts = [], contains = [];
   for (var i = 0; i < CITYDB.length; i++) {
     var c = CITYDB[i], n = c[0].toLowerCase();
@@ -3864,8 +4041,46 @@ function homeCityJump(c) {
   map.setView([c[2], c[3]], Math.min(Math.max(map.getZoom(), 11), 12));
   var host = $('home-city-matches'); if (host) { host.hidden = true; host.innerHTML = ''; }
   var inp = $('home-city'); if (inp) inp.value = c[0] + ', ' + c[1];
-  $('home-bar-prompt').textContent = 'Jumped to ' + c[0] + ', ' + c[1] + ' — tap the map to drop your home pin, then drag it onto the exact spot.';
+  $('home-bar-prompt').textContent = t('home.jumped', { place: c[0] + ', ' + c[1] });
   toast('Jumped to ' + c[0] + ', ' + c[1] + '.');
+}
+/* iq (2026-12-03): Enter on the town box is a real submit, not just a
+   second run of the bundled matcher. A bundled hit jumps as before; a
+   miss falls back to a forward lookup on Nominatim (the same keyless
+   provider the reverse lookups use), scoped to the active state, and
+   a true miss says so — typed text is never a silent dead end. The
+   bundled list stays the offline first try; the fallback needs a
+   connection. (Ported from Canada ca11.) */
+function homeCitySubmit() {
+  var inp = $('home-city');
+  if (!inp) return;
+  var q = (inp.value || '').trim();
+  var ms = cityMatches(q);
+  if (ms.length) { homeCityJump(ms[0]); return; }
+  if (q.length < 2) { toast(t('home.city.notfound')); return; }
+  homeCityGeocode(q);
+}
+function homeCityGeocode(q) {
+  var code = ((typeof activeStateCode === 'function' && activeStateCode()) || (Store.data && Store.data.state) || '').toUpperCase();
+  var stateName = '';
+  for (var i = 0; i < STATES.length; i++) if (STATES[i].code === code) { stateName = STATES[i].name; break; }
+  toast(t('home.city.looking', { place: q }));
+  function attempt(query) {
+    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=' +
+      encodeURIComponent(query);
+    return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.length && isFinite(parseFloat(j[0].lat)) && isFinite(parseFloat(j[0].lon))) {
+        return { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon) };
+      }
+      return null;
+    }).catch(function () { return null; });
+  }
+  attempt(q + (stateName ? ', ' + stateName : '') + ', United States').then(function (hit) {
+    return hit || attempt(q + ', United States');
+  }).then(function (hit) {
+    if (hit) homeCityJump([q, code || stateName, hit.lat, hit.lng]);
+    else toast(t('home.city.notfound'));
+  });
 }
 function placeHomePin(latlng) {
   if (!map) return;
@@ -3903,7 +4118,7 @@ function homeUseGps(done) {
 function renderSettingsHome() {
   var el = $('settings-home-status');
   if (!el) return;
-  el.textContent = homeLatLng() ? 'Set — the map opens here on launch.' : 'Not set — the map opens on your trapping state.';
+  el.textContent = homeLatLng() ? t('home.status.set') : t('home.status.notset.us');
 }
 /* Q53: per-line homes, keyed by line id, for the JSON backup. */
 function homeByLineMap() {
@@ -4373,6 +4588,7 @@ var MISSING_REASONS = [
   { v: 'confiscated', label: 'Confiscated' }
 ];
 function missingReasonLabel(v) {
+  var tv = t('missing.' + v); if (tv !== 'missing.' + v) return tv; /* ca9 */
   for (var i = 0; i < MISSING_REASONS.length; i++) if (MISSING_REASONS[i].v === v) return MISSING_REASONS[i].label;
   return '';
 }
@@ -4567,9 +4783,9 @@ function openSponsorBio(id) {
     '<h2 class="sp-bio-name">' + esc(sp.name) + '</h2>' +
     (sp.tagline ? '<div class="sp-bio-tagline">' + esc(sp.tagline) + '</div>' : '') +
     '<hr class="sp-bio-div">' +
-    '<h4 class="sp-bio-h">Our Story</h4>' +
+    '<h4 class="sp-bio-h">' + esc(t('sponsor.story')) + '</h4>' +
     story.map(function (p) { return '<p class="sp-bio-p">' + esc(p) + '</p>'; }).join('') +
-    '<h4 class="sp-bio-h">Products</h4>' +
+    '<h4 class="sp-bio-h">' + esc(t('sponsor.products')) + '</h4>' +
     products.map(function (pr) {
       return '<div class="sp-bio-prod"><div class="sp-bio-prodname">' + esc(pr.name) + '</div>' +
         ((tier >= 2 && pr.description) ? '<div class="sp-bio-proddesc dim">' + esc(pr.description) + '</div>' : '') + '</div>';
@@ -4734,7 +4950,7 @@ function openSetForm(coords, setId) {
      nothing forward: the new set starts blank there even when the last set
      had a value. Edit mode is untouched (it shows the set's real data). */
   if (tmpl) tmpl = carryTemplate(tmpl);
-  $('setform-title').textContent = s ? 'Edit Set' : 'New Set';
+  $('setform-title').textContent = s ? t('sf.title.edit') : t('sf.title.new');
   $('sf-name').value = s ? s.name : nextSetName();
   $('sf-name').placeholder = s ? '' : 'e.g. Creek crossing';
   updateSetNameClear(); hideSetNameSuggest(); /* gm: the × mirrors the prefilled name; the suggestion box starts shut */
@@ -4874,7 +5090,7 @@ function getSet(id) {
 
 /* Inline validation message on the New/Edit set sheet. Set name, Status, and
    Date set are required — the save is blocked until all three have values. */
-function showSetFormError(msg) {
+function showSetFormError(msg) { msg = tEn(msg); /* ca9 */
   var el = $('setform-error');
   if (!el) { toast(msg); return; }
   el.textContent = msg;
@@ -4888,7 +5104,7 @@ function hideSetFormError() {
 
 /* Inline validation message on the Log-a-catch sheet. Entry type (Catch vs
    Other event) and disposition are both required. */
-function showLogFormError(msg) {
+function showLogFormError(msg) { msg = tEn(msg); /* ca9 */
   var el = $('logform-error');
   if (!el) { toast(msg); return; }
   el.textContent = msg;
@@ -4972,26 +5188,17 @@ function purgeSetEverywhere(id) {
    saved takes its name. */
 function confirmSaveOverSet(ds) {
   var line = lineById(Store.data, ds.lineId);
-  var lineName = line ? line.name : 'another line';
+  var lineName = line ? line.name : t('dup.anotherline');
   var nLogs = Store.data.logs.filter(function (l) { return l.setId === ds.id; }).length;
-  showModal('<h3>Save over &ldquo;' + esc(ds.name) + '&rdquo;?</h3>' +
-    '<p>The set named &ldquo;' + esc(ds.name) + '&rdquo; on the ' + esc(lineName) + ' line will be deleted' +
-    (nLogs ? ' with its ' + nLogs + ' catch log' + (nLogs > 1 ? 's' : '') : '') +
-    ', its photos and voice memos — gone for good, History included. The set you are saving takes the name.</p>' +
-    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">Delete it and save mine</button></div>');
+  showModal('<h3>' + esc(t('over.title', { name: ds.name })) + '</h3>' +
+    '<p>' + esc(t('over.body', { name: ds.name, line: lineName, logs: nLogs ? t(nLogs > 1 ? 'over.logsp' : 'over.logs', { n: nLogs }) : '' })) + '</p>' +
+    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(t('over.confirm')) + '</button></div>');
   $('m-cancel').onclick = closeModal;
   $('m-ok').onclick = function () {
     purgeSetEverywhere(ds.id);
     closeModal();
-    /* (Item 16, 2026-11-25): the confirmation rides into the re-entered
-       save — saveSetForm(true) — so the Q270 guard does not fire again.
-       Without the carry-over, a line holding several same-name sets
-       (the Google pin import plants a whole list of "Dropped pin")
-       raised a fresh, identical "already taken" dialog after every
-       single purge: an A<->B staircase Tanner read as an infinite
-       loop, and the save never landed. */
-    saveSetForm(true);
+    saveSetForm();
   };
 }
 /* ================= Q272 (2026-11-21, Tanner): SET ACTIVITY TRAIL ======
@@ -5049,14 +5256,16 @@ function snapshotDiffLines(before, s) {
   return lines;
 }
 var ACTIVITY_KIND_TITLES = { created: 'Set created', edit: 'Edited', status: 'Status change', bulk: 'Edit all', event: 'Event' };
+function actTitle(kind) { var v = t('act.' + kind); return v !== 'act.' + kind ? v : (ACTIVITY_KIND_TITLES[kind] || t('act.activity')); }
+function otherLabel(k) { var v = t('other.' + k); return v !== 'other.' + k ? v : (OTHER_LABELS[k] || t('other.event')); }
 function activityItemsForSet(s) {
   var items = [];
   activityArr().forEach(function (a) {
-    if (a.setId === s.id) items.push({ ts: a.ts || 0, kind: a.kind, title: ACTIVITY_KIND_TITLES[a.kind] || 'Activity', lines: a.lines || [], weather: a.weather || null });
+    if (a.setId === s.id) items.push({ ts: a.ts || 0, kind: a.kind, title: actTitle(a.kind), lines: a.lines || [], weather: a.weather || null });
   });
   (Store.data.logs || []).forEach(function (l) {
     if (l.setId !== s.id || !l.otherType) return;
-    var t = OTHER_LABELS[l.otherType] || 'Other event';
+    var t = otherLabel(l.otherType);
     var line = t + (l.species ? ' — ' + l.species : '') + (l.notes ? ' · ' + l.notes : '');
     items.push({ ts: l.createdAt || 0, date: l.date || '', kind: 'event', title: t, lines: [line], weather: l.weather || null });
   });
@@ -5070,7 +5279,7 @@ function activityDayOf(item) {
 }
 function activityRowHtml(item, setName) {
   var when = item.ts ? new Date(item.ts) : null;
-  var timeTxt = when ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  var timeTxt = when ? when.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' }) : '';
   var html = '<div class="log-row"><div class="lr-top"><span class="lr-species">' + esc(item.title) + '</span>' +
     (setName ? '<span class="dim">' + esc(setName) + '</span>' : '') + '</div>' +
     '<div class="dim">' + esc(fmtDate(activityDayOf(item))) + (timeTxt ? ' · ' + esc(timeTxt) : '') + '</div>';
@@ -5085,7 +5294,7 @@ function renderSetActivity(s) {
   var cnt = $('sd-activity-count');
   if (cnt) cnt.textContent = items.length ? '· ' + items.length : '';
   box.innerHTML = items.length ? items.map(function (it) { return activityRowHtml(it, null); }).join('')
-    : '<p class="dim">Nothing here yet — edits, status changes, and other events at this set will file here.</p>';
+    : '<p class="dim">' + esc(t('act.empty.set')) + '</p>';
 }
 /* History's Activity view: the whole active line's trail — entries plus
    Other-event logs (Empty check-ins included; History's catch views hide
@@ -5120,14 +5329,14 @@ function renderHistActivity() {
     }
     return true;
   });
-  if (!items.length) return '<div class="empty"><div class="big"><img class="bi inv" src="assets/icons/logbook.png" alt=""></div>No activity yet.<br>Edits, status changes, and other events on this line will file here.</div>';
+  if (!items.length) return '<div class="empty"><div class="big"><img class="bi inv" src="assets/icons/logbook.png" alt=""></div>' + esc(t('act.empty.line')) + '<br>' + esc(t('act.empty.line.tail')) + '</div>';
   var html = '', lastSY2 = null, curDay = null;
   items.forEach(function (it) {
     var day = activityDayOf(it);
     var sy = seasonYearOf(day);
     if (sy !== lastSY2) {
       if (curDay !== null) { html += '</div>'; curDay = null; }
-      html += '<div class="season-group-head">Season ' + esc(sy) + '</div>';
+      html += '<div class="season-group-head">' + esc(t('hist.seasonword', { sy: sy })) + '</div>';
       lastSY2 = sy;
     }
     if (day !== curDay) {
@@ -5221,10 +5430,10 @@ function saveSetForm(overwriteConfirmed) {
        (confirmSaveOverSet), then the old set is purged (Q38) and this
        save proceeds under the name. OK stays the rename-only path. */
     var dupLine = lineById(Store.data, dupSet.lineId);
-    var dupLineName = dupLine ? dupLine.name : 'another line';
-    showModal('<h3>That name is already taken</h3><p>There is already a set named &ldquo;' + esc(dupSet.name) + '&rdquo; on the ' + esc(dupLineName) + ' line. Give this set a different name — or save over it, which deletes that set and puts this one in its place.</p>' +
-      '<div class="btn-row"><button class="btn-secondary" id="m-ok" type="button">OK</button>' +
-      '<button class="btn-primary" id="m-over" type="button">Save over it</button></div>');
+    var dupLineName = dupLine ? dupLine.name : t('dup.anotherline');
+    showModal('<h3>' + esc(t('dup.title')) + '</h3><p>' + esc(t('dup.body', { name: dupSet.name, line: dupLineName })) + '</p>' +
+      '<div class="btn-row"><button class="btn-secondary" id="m-ok" type="button">' + esc(t('common.ok')) + '</button>' +
+      '<button class="btn-primary" id="m-over" type="button">' + esc(t('dup.saveover')) + '</button></div>');
     $('m-ok').onclick = closeModal;
     $('m-over').onclick = function () { confirmSaveOverSet(dupSet); };
     return;
@@ -5460,23 +5669,23 @@ function openSetDetail(id) {
   var sdTrapParts = [];
   if (setFieldOn('traptype') && s.trapType) sdTrapParts.push(s.trapType);
   if (setFieldOn('trapdetail')) { var sdDet0 = trapDetailSummary(s); if (sdDet0) sdTrapParts.push(sdDet0); }
-  sdRow('Trap', sdTrapParts.join(' · '));
-  if (setFieldOn('settype')) sdRow('Set type', setTypeLabel(s)); /* Q212: "Foundation — Variation"; legacy names verbatim */
-  if (setFieldOn('bait')) sdRow('Bait', joinAttr(s.bait));
-  if (setFieldOn('lure')) sdRow('Lure', joinAttr(s.lure));
-  if (setFieldOn('urine')) sdRow('Urine', joinAttr(s.urine));
-  if (setFieldOn('visual')) sdRow('Visual', joinAttr(s.visual));
-  if (setFieldOn('audio')) sdRow('Audio', joinAttr(s.audio));
-  if (setFieldOn('other')) sdRow('Other Attractants', joinAttr(s.other));
-  sdRow('Date set', fmtDate(s.dateSet));
+  sdRow(t('form.trap'), sdTrapParts.join(' · '));
+  if (setFieldOn('settype')) sdRow(t('form.settype'), setTypeLabel(s)); /* Q212: "Foundation — Variation"; legacy names verbatim */
+  if (setFieldOn('bait')) sdRow(t('form.bait'), joinAttr(s.bait));
+  if (setFieldOn('lure')) sdRow(t('form.lure'), joinAttr(s.lure));
+  if (setFieldOn('urine')) sdRow(t('form.urine'), joinAttr(s.urine));
+  if (setFieldOn('visual')) sdRow(t('form.visual'), joinAttr(s.visual));
+  if (setFieldOn('audio')) sdRow(t('form.audio'), joinAttr(s.audio));
+  if (setFieldOn('other')) sdRow(t('sd.other'), joinAttr(s.other));
+  sdRow(t('sd.dateset'), fmtDate(s.dateSet));
   if (showCoords()) {
-    sdRow('Location', (s.county ? s.county + ' Co. · ' : '') + s.lat.toFixed(5) + ', ' + s.lng.toFixed(5));
+    sdRow(t('sd.location'), (s.county ? s.county + ' Co. · ' : '') + s.lat.toFixed(5) + ', ' + s.lng.toFixed(5));
   }
-  sdRow('Weather', s.weather ? weatherText(s.weather) : '');
+  sdRow(t('sd.weather'), s.weather ? weatherText(s.weather) : '');
   $('sd-fields').innerHTML = sdHtml;
   /* Q36: show the missing reason on the set detail sheet */
   if (st === 'missing' && s.missingReason) {
-    $('sd-fields').innerHTML += '<dt>Missing reason</dt><dd>' + esc(missingReasonLabel(s.missingReason)) +
+    $('sd-fields').innerHTML += '<dt>' + esc(t('sd.missingreason')) + '</dt><dd>' + esc(missingReasonLabel(s.missingReason)) +
       (s.missingDetail ? ' — ' + esc(s.missingDetail) : '') + '</dd>';
   }
   /* Q68: check-clock line — due in / overdue by, red when overdue. Only
@@ -5486,8 +5695,8 @@ function openSetDetail(id) {
   if (st === 'active' && clockOn) {
     var dueMs = checkDueInMs(s);
     var overdue = dueMs < 0;
-    $('sd-fields').innerHTML += '<dt>Trap check</dt><dd' + (overdue ? ' class="check-overdue"' : '') + '>' +
-      (overdue ? 'Overdue by ' + esc(fmtCheckDur(dueMs)) : 'Due in ' + esc(fmtCheckDur(dueMs))) + '</dd>';
+    $('sd-fields').innerHTML += '<dt>' + esc(t('sd.trapcheck')) + '</dt><dd' + (overdue ? ' class="check-overdue"' : '') + '>' +
+      (overdue ? esc(t('sd.overdue')) + esc(fmtCheckDur(dueMs)) : esc(t('sd.duein')) + esc(fmtCheckDur(dueMs))) + '</dd>';
   }
   /* Q68: the one-tap check-in only exists where a check rhythm exists. */
   $('btn-sd-emptycheck').hidden = (st !== 'active' || !clockOn);
@@ -5540,11 +5749,9 @@ function addSetNoteEntry(s, text) {
   return true;
 }
 function noteEntryHTML(e) {
-  return '<div class="note-entry"><div class="entry-head">' +
-    '<span class="entry-chev" aria-hidden="true">›</span>' +
-    '<span class="note-date">' + (e.date ? esc(fmtDate(e.date)) : 'Earlier note') + '</span>' +
-    '<span class="entry-glimpse">' + esc(e.text) + '</span></div>' +
-    '<div class="entry-body"><div class="note-text">' + esc(e.text) + '</div></div></div>';
+  return '<div class="note-entry"><div class="note-date">' +
+    (e.date ? esc(fmtDate(e.date)) : esc(t('sd.earlier'))) + '</div>' +
+    '<div class="note-text">' + esc(e.text) + '</div></div>';
 }
 function renderSetNotes(s) {
   var el = $('sd-notes');
@@ -5564,48 +5771,26 @@ function renderFormNoteEntries() {
     var div = document.createElement('div');
     div.className = 'note-entry';
     var head = document.createElement('div');
-    head.className = 'entry-head';
-    var chev = document.createElement('span');
-    chev.className = 'entry-chev';
-    chev.setAttribute('aria-hidden', 'true');
-    chev.textContent = '›';
-    head.appendChild(chev);
+    head.className = 'note-entry-head';
     var dl = document.createElement('span');
     dl.className = 'note-date';
-    dl.textContent = e.date ? fmtDate(e.date) : 'Earlier note';
+    dl.textContent = e.date ? fmtDate(e.date) : t('sd.earlier');
     head.appendChild(dl);
-    var gl = document.createElement('span');
-    gl.className = 'entry-glimpse';
-    gl.textContent = e.text;
-    head.appendChild(gl);
     var del = document.createElement('button');
     del.type = 'button';
     del.className = 'note-del';
     del.textContent = '✕';
-    del.title = 'Delete this note';
-    /* 2026-11-24 (Tanner): this × deleted with NO warning — it belongs to
-       the batch-item-4 family (every discard asks first) and Q38's
-       discipline (delete = gone everywhere, gone-forever warning). The
-       discard audit enumerated sheet-level discards and missed this ×. */
-    del.onclick = function (ev) {
-      if (ev) ev.stopPropagation();
-      confirmModal('Delete this note?',
-        'This note will be permanently deleted. This cannot be undone — deleted data is gone forever.',
-        'Delete', function () {
-          formNoteEntries = formNoteEntries.filter(function (x) { return x.id !== e.id; });
-          renderFormNoteEntries();
-        });
+    del.title = t('sd.removenote');
+    del.onclick = function () {
+      formNoteEntries = formNoteEntries.filter(function (x) { return x.id !== e.id; });
+      renderFormNoteEntries();
     };
     head.appendChild(del);
-    head.onclick = function () { div.classList.toggle('expanded'); };
     div.appendChild(head);
-    var body = document.createElement('div');
-    body.className = 'entry-body';
     var tx = document.createElement('div');
     tx.className = 'note-text';
     tx.textContent = e.text;
-    body.appendChild(tx);
-    div.appendChild(body);
+    div.appendChild(tx);
     box.appendChild(div);
   });
   if (formNoteEntries.length) setSectionOpen('setform-notessec', true);
@@ -5632,13 +5817,13 @@ function appendTranscriptToSetNotes(setId, tr) {
 function renderSetLogs(s, byLog) {
   var logs = Store.data.logs.filter(function (l) { return l.setId === s.id; })
     .sort(function (a, b) { return b.date < a.date ? -1 : 1; });
-  if (!logs.length) { $('sd-logs').innerHTML = '<p class="dim">No catches logged at this set yet.</p>'; if ($('sd-catches-count')) $('sd-catches-count').textContent = ''; return; }
+  if (!logs.length) { $('sd-logs').innerHTML = '<p class="dim">' + esc(t('sd.nocatches')) + '</p>'; if ($('sd-catches-count')) $('sd-catches-count').textContent = ''; return; }
   if ($('sd-catches-count')) $('sd-catches-count').textContent = '· ' + logs.length;
   $('sd-logs').innerHTML = logs.map(function (l) {
     var ph = ((byLog && byLog[l.id]) || []).map(function (p) {
       return '<img class="photo-thumb sm" data-ph="' + p.id + '" src="' + photoURL(p) + '" alt="Catch photo">';
     }).join('');
-    return '<div class="log-row"><div class="lr-top"><span class="lr-species">' + esc(l.species) +
+    return '<div class="log-row"><div class="lr-top"><span class="lr-species">' + esc(dispSpeciesName(l.species)) +
       '</span><span class="lr-count">×' + esc(normCount(l)) + '</span>' +
       dispBadge(l.disposition) +
       '<button type="button" class="log-del" data-del-log="' + l.id + '" aria-label="Delete this log entry">×</button></div>' +
@@ -5855,15 +6040,15 @@ function openLogSheet(setId) {
    tap; switching to Other event stays one tap away. "Other" reveals the
    subtype dropdown and swaps the species picker for optional free text.
    Disposition buttons stay visible in both modes. */
-function setLogEventType(t) {
-  logEventType = t;
+function setLogEventType(et) {
+  logEventType = et;
   var evBtns = document.querySelectorAll('#log-eventtype button');
-  for (var i = 0; i < evBtns.length; i++) evBtns[i].classList.toggle('selected', evBtns[i].getAttribute('data-ev') === t);
-  var other = (t === 'other');
+  for (var i = 0; i < evBtns.length; i++) evBtns[i].classList.toggle('selected', evBtns[i].getAttribute('data-ev') === et);
+  var other = (et === 'other');
   $('log-species-catch').hidden = other;
   $('log-species-other').hidden = !other;
   $('log-other-row').hidden = !other;
-  $('btn-save-log').textContent = other ? 'Save event' : 'Save catch';
+  $('btn-save-log').textContent = other ? t('log.saveevent') : t('log.save');
   hideLogFormError();
   renderLogWarnings();
   updateLogDispositionRow();
@@ -5927,7 +6112,7 @@ function renderPendingLogPhotos() {
     var img = document.createElement('img');
     img.className = 'photo-thumb'; img.alt = 'Catch photo';
     img.src = URL.createObjectURL(ph.blob);
-    img.title = 'Tap to enlarge';
+    img.title = t('photo.tap');
     img.onclick = (function (idx) {
       return function () { openPendingPhotoViewer(idx); };
     })(i);
@@ -5954,14 +6139,14 @@ function renderPendingTagPhoto() {
   box.innerHTML = '';
   if (!pendingTagPhoto) return;
   var img = document.createElement('img');
-  img.className = 'photo-thumb'; img.alt = 'Tag photo';
+  img.className = 'photo-thumb'; img.alt = t('tag.photoword');
   img.src = URL.createObjectURL(pendingTagPhoto.blob);
-  img.title = 'Tap to enlarge';
+  img.title = t('photo.tap');
   img.onclick = function () {
     var url = URL.createObjectURL(pendingTagPhoto.blob);
-    showModal('<img src="' + url + '" style="width:100%;border-radius:8px" alt="Tag photo">' +
-      '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m-tph-del" type="button">Remove</button>' +
-      '<button class="btn-secondary" id="m-close" type="button">Close</button></div>');
+    showModal('<img src="' + url + '" style="width:100%;border-radius:8px" alt="' + esc(t('tag.photoword')) + '">' +
+      '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m-tph-del" type="button">' + esc(t('common.remove')) + '</button>' +
+      '<button class="btn-secondary" id="m-close" type="button">' + esc(t('common.close')) + '</button></div>');
     wirePhotoZoom($('modal-card'));
     $('m-close').onclick = closeModal;
     $('m-tph-del').onclick = function () { pendingTagPhoto = null; renderPendingTagPhoto(); closeModal(); };
@@ -5976,9 +6161,9 @@ function openPendingPhotoViewer(idx) {
   if (!ph) return;
   var url = URL.createObjectURL(ph.blob);
   showModal('<img src="' + url + '" style="width:100%;border-radius:8px" alt="Catch photo">' +
-    '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m-ph-del" type="button">Remove</button>' +
-    '<button class="btn-secondary" id="m-ph-save" type="button">Save Photo</button>' +
-    '<button class="btn-secondary" id="m-close" type="button">Close</button></div>');
+    '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m-ph-del" type="button">' + esc(t('common.remove')) + '</button>' +
+    '<button class="btn-secondary" id="m-ph-save" type="button">' + esc(t('lic.savephoto')) + '</button>' +
+    '<button class="btn-secondary" id="m-close" type="button">' + esc(t('common.close')) + '</button></div>');
   wirePhotoZoom($('modal-card')); /* Q241: pinch-to-zoom */
   $('m-close').onclick = function () { URL.revokeObjectURL(url); closeModal(); };
   $('m-ph-save').onclick = function () { sharePhotoFile(ph.blob, 'opossum-foot-photo'); };
@@ -6003,7 +6188,7 @@ function renderPendingSetPhotos() {
       var img = document.createElement('img');
       img.className = 'photo-thumb'; img.alt = 'Set photo';
       img.src = photoURL(p);
-      img.title = 'Tap to enlarge';
+      img.title = t('photo.tap');
       img.onclick = function () {
         openPhotoViewer(p, function () {
           editSetPhotos = editSetPhotos.filter(function (x) { return x.id !== p.id; });
@@ -6018,7 +6203,7 @@ function renderPendingSetPhotos() {
     var img = document.createElement('img');
     img.className = 'photo-thumb'; img.alt = 'Set photo';
     img.src = URL.createObjectURL(ph.blob);
-    img.title = 'Tap to enlarge';
+    img.title = t('photo.tap');
     img.onclick = (function (idx) {
       return function () { openPendingSetPhotoViewer(idx); };
     })(i);
@@ -6037,7 +6222,7 @@ function renderMissingPhotoStrip() {
     var img = document.createElement('img');
     img.className = 'photo-thumb'; img.alt = 'Citation photo';
     img.src = URL.createObjectURL(ph.blob);
-    img.title = 'Tap to enlarge';
+    img.title = t('photo.tap');
     img.onclick = (function (idx) {
       return function () { openPendingSetPhotoViewer(idx); };
     })(i);
@@ -6049,9 +6234,9 @@ function openPendingSetPhotoViewer(idx) {
   if (!ph) return;
   var url = URL.createObjectURL(ph.blob);
   showModal('<img src="' + url + '" style="width:100%;border-radius:8px" alt="Set photo">' +
-    '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m-ph-del" type="button">Remove</button>' +
-    '<button class="btn-secondary" id="m-ph-save" type="button">Save Photo</button>' +
-    '<button class="btn-secondary" id="m-close" type="button">Close</button></div>');
+    '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m-ph-del" type="button">' + esc(t('common.remove')) + '</button>' +
+    '<button class="btn-secondary" id="m-ph-save" type="button">' + esc(t('lic.savephoto')) + '</button>' +
+    '<button class="btn-secondary" id="m-close" type="button">' + esc(t('common.close')) + '</button></div>');
   wirePhotoZoom($('modal-card')); /* Q241: pinch-to-zoom */
   $('m-close').onclick = function () { URL.revokeObjectURL(url); closeModal(); };
   $('m-ph-save').onclick = function () { sharePhotoFile(ph.blob, 'opossum-foot-photo'); };
@@ -6079,10 +6264,48 @@ function updateLogCustomRow() {
   var row = $('log-species-custom-row');
   if (row) row.hidden = !logOtherAnimal;
 }
+/* i18n port (2026-12-01, merged into the store build 2026-12-04): the
+   Canada build's localization overlay shims. In the US app, season data
+   prose and species names stay ENGLISH in every language (Tanner's
+   boundary), so the overlay is the identity: these return the record
+   itself. They exist so render paths shared with the Canada build keep
+   one shape. (findLocSpecies is defined with the species detail code
+   below, as in the store build's existing layout.) */
+function locStateData() { return stateData(); }
+function locSpecies(sp) { return sp; }
+function spName(sp) { return sp ? (sp.domestic ? t('species.domestic') : sp.common_name) : ''; }
+function locStateSpecies() { return stateSpecies(); }
+function dispSpeciesName(name) { var sp = findLocSpecies(name); return sp ? spName(sp) : name; }
+/* it (2026-12-04, sweep D2/D7): the Catch/log picker must not offer rows
+ * that are not catchable animals. Two shapes, both identified from the
+ * data itself: (1) a closed area/unit TWIN of a base entry — its name is
+ * the base name plus a parenthetical, it is closed, and it carries no
+ * season rows (AK/MT/ID/NV closure variants); (2) a placeholder/umbrella
+ * row that is a state's ONLY entry (HI's notice, CA's catch-all). Both
+ * stay in Seasons, where they belong; neither may be logged as a catch.
+ * Real closed species (jaguar, lynx, kit fox…) have no base twin and are
+ * not sole entries, so they stay loggable — the app warns, it does not
+ * forbid. findSpecies() still resolves the excluded names, so catches
+ * logged under them before this fix keep their History/Scorecard rows. */
+function catchPickerSpecies() {
+  var d = stateData();
+  if (!d) return [];
+  var spp = d.species || [];
+  var names = {};
+  spp.forEach(function (s) { names[s.common_name] = true; });
+  var base = spp.filter(function (sp) {
+    if (sp.season_status !== 'closed' || (sp.seasons && sp.seasons.length)) return true;
+    var m = /^(.*?)\s*\([^)]*\)\s*$/.exec(sp.common_name || '');
+    if (m && names[m[1]]) return false;   /* area/unit twin of a base entry */
+    if (spp.length === 1) return false;   /* a state's sole entry is a notice, not an animal */
+    return true;
+  });
+  return base.concat([DOMESTIC_ANIMAL]);
+}
 function renderSpeciesList(filter) {
   var d = stateData();
   var box = $('log-species-list');
-  if (!d) { box.innerHTML = '<p class="dim">No season data loaded.</p>'; return; }
+  if (!d) { box.innerHTML = '<p class="dim">' + esc(t('seasons.nodata')) + '</p>'; return; }
   var q = (filter || '').trim().toLowerCase();
   function matches(name, sci, kw) {
     return !q || name.toLowerCase().indexOf(q) !== -1 ||
@@ -6091,7 +6314,7 @@ function renderSpeciesList(filter) {
   }
   var catalogNames = {};
   stateSpecies().forEach(function (sp) { catalogNames[sp.common_name.toLowerCase()] = 1; });
-  var main = stateSpecies().filter(function (sp) {
+  var main = catchPickerSpecies().filter(function (sp) {
     return !sp.domestic && matches(sp.common_name, sp.scientific_name, sp.keywords);
   });
   var customs = catchCustomSpecies().filter(function (nm) {
@@ -6112,7 +6335,7 @@ function renderSpeciesList(filter) {
     var forgetHtml = sp.custom ? '<span class="sp-forget" data-forget="' + esc(sp.common_name) + '" title="Remove from your list">×</span>' : '';
     return '<button type="button" class="species-row' + (selected ? ' selected' : '') +
       '" data-sp="' + esc(sp.common_name) + '"' + (sp.custom ? ' data-custom="1"' : '') + '>' + iconHtml +
-      '<span class="sp-name">' + esc(sp.common_name) +
+      '<span class="sp-name">' + esc(spName(sp)) +
       (sp.scientific_name ? '<span class="sci">' + esc(sp.scientific_name) + '</span>' : '') + '</span>' +
       '<span class="badge ' + info.badgeClass + '">' + info.badge + '</span>' + forgetHtml + '</button>';
   }
@@ -6126,16 +6349,16 @@ function renderSpeciesList(filter) {
     if (!exactHit) {
       html += '<button type="button" class="species-row addrow" data-add="1">' +
         '<span class="sp-name">Add “' + esc((filter || '').trim()) + '”</span>' +
-        '<span class="badge yearround">Not regulated</span></button>';
+        '<span class="badge yearround">' + esc(t('badge.notregulated')) + '</span></button>';
     }
   }
   if (!q || 'other animal'.indexOf(q) !== -1) {
     html += '<button type="button" class="species-row' + (logOtherAnimal ? ' selected' : '') + '" data-other="1">' +
       '<span class="sp-icon sp-help" aria-hidden="true">+</span>' +
       '<span class="sp-name">Other animal<span class="sci">Not on the list — name it below</span></span>' +
-      '<span class="badge yearround">Not regulated</span></button>';
+      '<span class="badge yearround">' + esc(t('badge.notregulated')) + '</span></button>';
   }
-  if (!html) html = '<p class="dim">No species match.</p>';
+  if (!html) html = '<p class="dim">' + esc(t('seasons.nomatch')) + '</p>';
   box.innerHTML = html;
   var forgets = box.querySelectorAll('.sp-forget');
   for (var f = 0; f < forgets.length; f++) {
@@ -6181,6 +6404,7 @@ function renderSpeciesList(filter) {
         return;
       }
       logSpecies = this.getAttribute('data-sp');
+      hideLogFormError(); /* iu (2026-12-06): a pick answers 'Pick a species first.' — clear the stale error */
       logSpeciesCustom = this.hasAttribute('data-custom');
       logOtherAnimal = false;
       renderSpeciesList($('log-species-search').value);
@@ -6202,7 +6426,7 @@ function countyRuleText(sp) {
     });
   });
   if (!names.length) return '';
-  return 'County-based zones apply: ' + names.join('; ') + '.';
+  return t('county.zones', { term: 'County', names: names.join('; ') });
 }
 
 /* Warnings inform — they never block saving. */
@@ -6221,21 +6445,20 @@ function renderLogWarnings() {
   var d = stateData();
   var html = '';
   if (sp.domestic) {
-    html += '<div class="warnbox"><div class="wb-title">Domestic animal.</div>' +
+    html += '<div class="warnbox"><div class="wb-title">' + esc(t('warn.domestic.title')) + '</div>' +
       esc(domesticNotes()) +
       '<div class="reminder-tag">' + esc(REMINDER_LINE) + '</div></div>';
   }
   var countyDetail = countyRuleText(sp);
   if (countyDetail) {
-    html += '<div class="warnbox"><div class="wb-title"><img class="bi" src="assets/icons/mappin.png" alt=""> County/city rules apply to ' + esc(sp.common_name) +
-      ' in ' + esc(d.state_name) + '.</div>' +
-      esc(countyDetail) + ' Check your local ordinances.' +
+    html += '<div class="warnbox"><div class="wb-title"><img class="bi" src="assets/icons/mappin.png" alt=""> ' + esc(t('warn.county.title', { term: 'County', sp: sp.common_name, state: jurisName(activeStateCode(), d.state_name) })) + '</div>' +
+      esc(countyDetail) + esc(t('warn.county.check')) +
       '<div class="reminder-tag">' + esc(REMINDER_LINE) + '</div></div>';
   }
   if (!info.inSeason) {
     html += '<div class="warnbox' + (sp.season_status === 'closed' ? ' red' : '') + '">' +
       '<div class="wb-title">⚠ ' + esc(sp.common_name) + ' — ' + esc(info.badge) + '.</div>' +
-      'You can still log this catch. ' + esc(REMINDER_LINE) + '</div>';
+      esc(t('warn.youcan')) + esc(REMINDER_LINE) + '</div>';
   }
   var lt = limitText(info.limits);
   if (lt) {
@@ -6248,12 +6471,12 @@ function renderLogWarnings() {
     var total = keptTotal + add;
     var over = info.limits.season_bag && total >= info.limits.season_bag;
     html += '<div class="warnbox' + (over ? ' red' : '') + '">' +
-      '<div class="wb-title">Bag limit reminder</div>' +
-      esc(d.state_name) + ' data lists: ' + esc(lt) + '. ' +
-      'Dispatched ' + esc(logSpecies) + ' this season (' + esc(sy) + '): <strong>' + keptTotal + '</strong>' +
+      '<div class="wb-title">' + esc(t('warn.bag.title')) + '</div>' +
+      esc(t('warn.bag.lists', { state: jurisName(activeStateCode(), d.state_name), lt: lt })) +
+      esc(dispLabel('kept')) + ' ' + esc(spName(sp)) + esc(t('warn.bag.season', { sy: sy })) + '<strong>' + keptTotal + '</strong>' +
       (notCounted
-        ? '. This entry is marked ' + esc(dispLabel(logDisposition).toLowerCase()) + ', so it does not count toward the limit.'
-        : ' — with this entry you would be at <strong>' + total + '</strong>.') +
+        ? esc(t('warn.bag.notcounted', { disp: dispLabel(logDisposition).toLowerCase() }))
+        : t('warn.bag.withentry', { total: '<strong>' + total + '</strong>' })) +
       '<div class="reminder-tag">' + esc(REMINDER_LINE) + '</div></div>';
   }
   box.innerHTML = html;
@@ -6398,7 +6621,7 @@ function renderPcTagPhoto() {
   if (rm) rm.hidden = !has;
   if (!has) return;
   var img = document.createElement('img');
-  img.className = 'photo-thumb'; img.alt = 'Tag photo';
+  img.className = 'photo-thumb'; img.alt = t('tag.photoword');
   img.src = photoURL(pcTagPhoto.existing);
   img.onclick = function () { if (pcTagPhoto && pcTagPhoto.existing) openPhotoViewer(pcTagPhoto.existing, null, true); };
   box.appendChild(img);
@@ -6614,7 +6837,7 @@ function wirePhotoZoom(cardEl) {
   wrap.appendChild(img);
   var hint = document.createElement('div');
   hint.className = 'pv-zoom-hint';
-  hint.textContent = 'Pinch or double-tap to zoom · drag to move around';
+  hint.textContent = t('map.hint');
   wrap.parentNode.insertBefore(hint, wrap.nextSibling);
   var scale = 1, MIN = 1, MAX = 4;
   var pts = {};
@@ -6700,11 +6923,11 @@ function openPhotoViewer(p, onDelete, ro) {
   showModal('<img src="' + photoURL(p) + '" style="width:100%;border-radius:8px" alt="Photo">' +
     (when ? '<div class="dim" style="margin-top:6px;text-align:center">' + esc(when) + '</div>' : '') +
     '<div class="btn-row" style="margin-top:10px">' +
-    (ro ? '' : '<button class="btn-danger" id="m-ph-del" type="button">Delete</button>') +
-    '<button class="btn-secondary" id="m-ph-save" type="button">Save Photo</button>' +
-    '<button class="btn-secondary" id="m-close" type="button">Close</button></div>');
+    (ro ? '' : '<button class="btn-danger" id="m-ph-del" type="button">' + esc(t('common.delete')) + '</button>') +
+    '<button class="btn-secondary" id="m-ph-save" type="button">' + esc(t('lic.savephoto')) + '</button>' +
+    '<button class="btn-secondary" id="m-close" type="button">' + esc(t('common.close')) + '</button></div>');
   wirePhotoZoom($('modal-card')); /* Q241: pinch-to-zoom */
-  $('m-close').onclick = function () { closeModal(); settleSetFormAfterDetour(); };
+  $('m-close').onclick = closeModal;
   $('m-ph-save').onclick = function () { sharePhotoFile(p.blob, 'opossum-foot-photo'); };
   var delBtn = $('m-ph-del');
   if (delBtn) delBtn.onclick = function () {
@@ -6730,15 +6953,16 @@ function openFullPhoto(blob) {
   var url = URL.createObjectURL(blob);
   showModal('<img src="' + url + '" style="width:100%;border-radius:8px" alt="Photo">' +
     '<div class="btn-row" style="margin-top:10px">' +
-    '<button class="btn-secondary" id="m-ph-save" type="button">Save Photo</button>' +
-    '<button class="btn-secondary" id="m-close" type="button">Close</button></div>');
+    '<button class="btn-secondary" id="m-ph-save" type="button">' + esc(t('lic.savephoto')) + '</button>' +
+    '<button class="btn-secondary" id="m-close" type="button">' + esc(t('common.close')) + '</button></div>');
   wirePhotoZoom($('modal-card')); /* Q241/fy: pinch-to-zoom */
-  $('m-close').onclick = function () { URL.revokeObjectURL(url); closeModal(); settleSetFormAfterDetour(); };
+  $('m-close').onclick = function () { URL.revokeObjectURL(url); closeModal(); };
   $('m-ph-save').onclick = function () { sharePhotoFile(blob, 'opossum-foot-photo'); };
 }
 
 /* --- voice memos via MediaRecorder, stored as blobs in IndexedDB --- */
-var MEMO_IDLE_HTML = 'Record memo';
+var MEMO_IDLE_HTML = '<img class="bi" src="assets/icons/mic.png" alt="">Record memo';
+function memoIdleHtml() { return '<img class="bi" src="assets/icons/mic.png" alt="">' + esc(t('memo.record')); } /* ca9: follows the language */
 var Memo = {
   recorder: null, chunks: [], recording: false, targetSetId: null,
   pickMime: function () {
@@ -6803,7 +7027,7 @@ var Memo = {
       rec.start();
       self.recorder = rec; self.recording = true; self.targetSetId = setId;
       self._saving = !!onSaved; /* catch-memo: saveLog waits for the link */
-      btn.innerHTML = '<span class="rec-indicator"></span>Stop recording';
+      btn.innerHTML = '<span class="rec-indicator"></span>' + esc(t('memo.stop'));
       /* 2026-11-24 (Tanner): speech recognition retired app-wide with the
          Voice → notes buttons — memos are audio only; the transcript state
          stays empty so the save flow's no-transcript path runs. */
@@ -6867,100 +7091,49 @@ function renderMemos(setId, boxId, editable, ownerKey) {
       var wrap = document.createElement('div');
       wrap.className = 'memo-card';
       var linked = memoLog[m.id];
+      if (linked) {
+        var tag = document.createElement('div');
+        tag.className = 'dim memo-catch-tag';
+        tag.innerHTML = '<img class="bi" src="assets/icons/mic.png" alt="">' + esc(t('memo.oncatch')) + esc(dispSpeciesName(linked.species || t('memo.unknown'))) + ' ×' + (linked.count || 1) +
+          (linked.date ? ' · ' + esc(fmtDate(linked.date)) : '');
+        wrap.appendChild(tag);
+      }
+      var row = document.createElement('div');
+      row.className = 'memo-row';
       var audio = document.createElement('audio');
       audio.controls = true;
       audio.preload = 'metadata';
       if (!memoURLs[m.id]) memoURLs[m.id] = URL.createObjectURL(m.blob);
       audio.src = memoURLs[m.id];
-      /* One delete door, one confirm — the header × and the expanded
-         Delete button both land here. Wording carries Q38's discipline
-         (gone forever), replacing the milder 'removed from this phone'. */
-      function askDeleteMemo() {
-        confirmModal('Delete this memo?',
-          'This recording will be permanently deleted. This cannot be undone — deleted data is gone forever.',
-          'Delete', function () {
-            IDB.del('memos', m.id).then(function () {
-              if (memoURLs[m.id]) { URL.revokeObjectURL(memoURLs[m.id]); delete memoURLs[m.id]; }
-              renderMemos(setId, boxId, editable, ownerKey);
-            });
-          });
-      }
-      /* Collapsed line: chevron + date + duration + play (play stays one
-         tap away); editors also get the × on this line. */
-      var head = document.createElement('div');
-      head.className = 'entry-head';
-      var chev = document.createElement('span');
-      chev.className = 'entry-chev';
-      chev.setAttribute('aria-hidden', 'true');
-      chev.textContent = '›';
-      head.appendChild(chev);
       var when = document.createElement('span');
-      when.className = 'note-date';
-      when.textContent = new Date(m.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      head.appendChild(when);
-      var dur = document.createElement('span');
-      dur.className = 'memo-dur';
-      dur.textContent = '…';
-      audio.addEventListener('loadedmetadata', function () { dur.textContent = fmtDur(audio.duration); });
-      head.appendChild(dur);
-      var play = document.createElement('button');
-      play.type = 'button';
-      play.className = 'memo-play';
-      play.textContent = '▶';
-      play.title = 'Play memo';
-      play.onclick = function (ev) {
-        if (ev) ev.stopPropagation();
-        if (audio.paused) { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () {}); }
-        else audio.pause();
-      };
-      audio.addEventListener('play', function () { play.textContent = '❚❚'; });
-      audio.addEventListener('pause', function () { play.textContent = '▶'; });
-      audio.addEventListener('ended', function () { play.textContent = '▶'; });
-      head.appendChild(play);
-      if (editable) {
-        var x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'note-del';
-        x.textContent = '✕';
-        x.title = 'Delete this memo';
-        x.onclick = function (ev) { if (ev) ev.stopPropagation(); askDeleteMemo(); };
-        head.appendChild(x);
-      }
-      head.onclick = function () { wrap.classList.toggle('expanded'); };
-      wrap.appendChild(head);
-      /* Expansion: the full player treatment — catch tag, native
-         controls, Delete, transcript. */
-      var body = document.createElement('div');
-      body.className = 'entry-body';
-      if (linked) {
-        var tag = document.createElement('div');
-        tag.className = 'dim memo-catch-tag';
-        tag.innerHTML = '<img class="bi" src="assets/icons/mic.png" alt="">On catch: ' + esc(linked.species || 'Unknown') + ' ×' + (linked.count || 1) +
-          (linked.date ? ' · ' + esc(fmtDate(linked.date)) : '');
-        body.appendChild(tag);
-      }
-      var row = document.createElement('div');
-      row.className = 'memo-row';
-      row.appendChild(audio);
+      when.className = 'dim';
+      when.textContent = new Date(m.createdAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
+      row.appendChild(audio); row.appendChild(when);
       if (editable) {
         var del = document.createElement('button');
         del.className = 'btn-small btn-danger';
         del.type = 'button';
-        del.textContent = 'Delete';
-        del.onclick = askDeleteMemo;
+        del.textContent = t('common.delete');
+        del.onclick = function () {
+          confirmModal('Delete this memo?', 'The recording will be removed from this phone.', 'Delete', function () {
+            IDB.del('memos', m.id).then(function () {
+              if (memoURLs[m.id]) { URL.revokeObjectURL(memoURLs[m.id]); delete memoURLs[m.id]; }
+              renderMemos(setId, boxId, editable);
+            });
+          });
+        };
         row.appendChild(del);
       }
-      body.appendChild(row);
+      wrap.appendChild(row);
       var tr = document.createElement('p');
       if (m.transcript) {
         tr.className = 'memo-transcript';
         tr.textContent = '\u201C' + m.transcript + '\u201D';
       } else {
         tr.className = 'memo-transcript dim';
-        tr.textContent = '\uD83C\uDFA4 audio only \u2014 no transcript';
+        tr.textContent = t('memo.audioonly');
       }
-      body.appendChild(tr);
-      wrap.appendChild(body);
+      wrap.appendChild(tr);
       box.appendChild(wrap);
     });
     /* Q99: memos arriving late still decide the notes box's open state. */
@@ -7073,7 +7246,7 @@ function normCount(l) {
    a set's status — no code path below may set s.status automatically. */
 var STATUS_VALUES = ['active', 'sprung', 'pulled', 'missing', 'prospect'];
 var STATUS_LABELS = { active: 'Active', sprung: 'Sprung', pulled: 'Pulled', missing: 'Missing', prospect: 'Prospect' };
-function statusLabel(v) { return STATUS_LABELS[normStatus(v)] || 'Missing'; }
+function statusLabel(v) { var k = normStatus(v); var tv = t('status.' + k); return tv !== 'status.' + k ? tv : (STATUS_LABELS[k] || t('status.missing')); } /* ca9 */
 /* Map any saved status value onto the canonical four. Legacy/unknown
    values are never dropped — they land in the closest bucket. */
 function normStatus(v) {
@@ -7217,9 +7390,9 @@ function lighten(hex, amt) {
 var SHOW_FAM_TINTS = { homes: '#c9a06a', ground: '#a8bf6f', tree: '#7fae5c', feeding: '#cf9455', scent: '#b48ec7', forage: '#e5c15c' };
 function showGroups() {
   var m = showModel();
-  var groups = STATUS_VALUES.map(function (v) { return { key: v, label: STATUS_LABELS[v], on: m[v] !== false, color: pinSchemeById(pinSchemeId()).colors[v] }; });
+  var groups = STATUS_VALUES.map(function (v) { return { key: v, label: statusLabel(v), on: m[v] !== false, color: pinSchemeById(pinSchemeId()).colors[v] }; /* ca9 */ });
   var anyFam = ['homes', 'ground', 'tree', 'feeding', 'scent', 'forage'].some(function (k) { return m.fam[k] !== false; });
-  groups.push({ key: 'sign', label: 'Sign', on: anyFam, color: '#f0d28a' });
+  groups.push({ key: 'sign', label: t('show.sign'), on: anyFam, color: '#f0d28a' });
   return groups;
 }
   /* Q232 (2026-11-06): the pill carries the live counts on the active line.
@@ -7253,19 +7426,19 @@ function renderShowButton() {
   var groups = showGroups();
   var signOn = groups.some(function (g) { return g.key === 'sign' && g.on; });
   var colors = pinSchemeById(pinSchemeId()).colors;
-  var nameHtml = function (v) { return '<span style="color:' + lighten(colors[v], 0.38) + '">' + esc(STATUS_LABELS[v]) + '</span>'; };
+  var nameHtml = function (v) { return '<span style="color:' + lighten(colors[v], 0.38) + '">' + esc(statusLabel(v)) + '</span>'; /* ca9 */ };
   var countOf = function (v) {
     var n = 0;
     activeSets().forEach(function (s) { if (normStatus(s.status) === v) n++; });
     return n;
   };
-  var signHtml = '<span style="color:#f0d28a">Sign</span>';
+  var signHtml = '<span style="color:#f0d28a">' + esc(t('show.sign')) + '</span>';
   var items = onStatus.length + (signOn ? 1 : 0);
   var size = 16, html;
   if (onStatus.length === 0) {
-    html = signOn ? 'Show: <span style="color:#f5efdd">Sign</span>' : 'Show: <span style="color:#f5efdd">None</span>';
+    html = signOn ? t('show.prefix') + ' <span style="color:#f5efdd">' + esc(t('show.sign')) + '</span>' : t('show.prefix') + ' <span style="color:#f5efdd">' + esc(t('common.none')) + '</span>';
   }
-  else if (onStatus.length === 1) html = 'Show: ' + countOf(onStatus[0]) + ' ' + nameHtml(onStatus[0]) + (signOn ? ' · ' + signHtml : '');
+  else if (onStatus.length === 1) html = t('show.prefix') + ' ' + countOf(onStatus[0]) + ' ' + nameHtml(onStatus[0]) + (signOn ? ' · ' + signHtml : '');
   else {
     /* hl (2026-11-20, Q242, Tanner): each status rides in a .show-part
        span that never breaks internally, so when the list outgrows one
@@ -7275,7 +7448,7 @@ function renderShowButton() {
     var parts = onStatus.map(function (v) { return '<span class="show-part">' + nameHtml(v) + ' <span style="color:#f5efdd">' + countOf(v) + '</span></span>'; });
     if (signOn) parts.push('<span class="show-part">' + signHtml + '</span>');
     size = items <= 2 ? 16 : (items <= 4 ? 14 : 11);
-    html = items <= 3 ? 'Show: ' + parts.join(' · ') : parts.join(' · ');
+    html = items <= 3 ? t('show.prefix') + ' ' + parts.join(' · ') : parts.join(' · ');
   }
   btn.innerHTML = '<span class="show-label">' + html + '</span>';
   btn.style.fontSize = size + 'px';
@@ -7364,17 +7537,17 @@ function renderShowList() {
     var open = showExpandedStatus === v;
     var row = '<div class="show-row"><span class="show-dot" style="background:' + c + '"></span>' +
       '<button type="button" class="show-name-btn" data-show-expand="' + v + '" aria-expanded="' + open + '">' +
-      '<span class="show-name">' + esc(STATUS_LABELS[v]) + statusCount(v) + '</span>' +
+      '<span class="show-name">' + esc(statusLabel(v)) + statusCount(v) + '</span>' +
       '<span class="show-chev">' + (open ? '▾' : '▸') + '</span></button>' +
       '<input type="checkbox" data-show-status="' + v + '"' + (m[v] !== false ? ' checked' : '') + '></div>';
     if (open) {
       var names = showSetsFor(v);
       if (!names.length) {
-        row += '<div class="show-names"><span class="dim show-noname">No sets</span></div>';
+        row += '<div class="show-names"><span class="dim show-noname">' + esc(t('show.nosets')) + '</span></div>';
       } else {
         row += '<div class="show-names">' + names.map(function (s) {
           return '<button type="button" class="show-setname" data-jump-set="' + s.id + '">' +
-            '<span class="show-setname-label">' + esc(s.name || 'Unnamed set') + '</span></button>';
+            '<span class="show-setname-label">' + esc(s.name || t('show.unnamed')) + '</span></button>';
         }).join('') + '</div>';
       }
     }
@@ -7383,12 +7556,12 @@ function renderShowList() {
   var famKeys = ['homes', 'ground', 'tree', 'feeding', 'scent', 'forage'];
   var anyFam = famKeys.some(function (k) { return m.fam[k] !== false; });
   html += '<div class="show-row show-sign-head"><span class="show-dot" style="background:#f0d28a"></span>' +
-    '<span class="show-name">Sign</span>' +
-    '<button type="button" class="show-expand" id="show-sign-toggle" aria-label="Show sign families">' + (showSignOpen ? '▾' : '▸') + '</button>' +
+    '<span class="show-name">' + esc(t('show.sign')) + '</span>' +
+    '<button type="button" class="show-expand" id="show-sign-toggle" aria-label="' + esc(t('show.signfamilies')) + '">' + (showSignOpen ? '▾' : '▸') + '</button>' +
     '<input type="checkbox" id="show-sign-all"' + (anyFam ? ' checked' : '') + '></div>';
   if (showSignOpen) {
     html += famKeys.map(function (k) {
-      var label = k === 'forage' ? 'Forage & finds' : Markers.famLabel[k];
+      var label = t('mk.fam.' + k) !== 'mk.fam.' + k ? t('mk.fam.' + k) : Markers.famLabel[k]; /* ca9 */
       return '<label class="show-row show-fam"><span class="show-dot" style="background:' + SHOW_FAM_TINTS[k] + '"></span>' +
         '<span class="show-name">' + esc(label) + famCount(k) + '</span>' +
         '<input type="checkbox" data-show-fam="' + k + '"' + (m.fam[k] !== false ? ' checked' : '') + '></label>';
@@ -7694,12 +7867,12 @@ function renderPickList() {
     var open = pickExpandedStatuses.has(v);
     var row = '<div class="show-row"><span class="show-dot" style="background:' + c + '"></span>' +
       '<button type="button" class="show-name-btn" data-pick-expand="' + v + '" aria-expanded="' + open + '">' +
-      '<span class="show-name">' + esc(STATUS_LABELS[v]) + statusCount(v) + '</span>' +
+      '<span class="show-name">' + esc(statusLabel(v)) + statusCount(v) + '</span>' +
       '<span class="show-chev">' + (open ? '▾' : '▸') + '</span></button></div>';
     if (open) {
       var names = showSetsFor(v);
       if (!names.length) {
-        row += '<div class="show-names"><span class="dim show-noname">No sets</span></div>';
+        row += '<div class="show-names"><span class="dim show-noname">' + esc(t('show.nosets')) + '</span></div>';
       } else {
         /* hj (2026-11-19, Tanner): directly under the status header, a
            Select all for the group — one tap picks every set the sheet
@@ -7717,7 +7890,7 @@ function renderPickList() {
           var picked = !!selIds[s.id];
           return '<button type="button" class="show-setname show-setname-pick' + (picked ? ' show-setname-sel' : '') + '" data-pick-set="' + s.id + '">' +
             '<span class="show-setcheck">' + (picked ? '✓' : '') + '</span>' +
-            '<span class="show-setname-label">' + esc(s.name || 'Unnamed set') + '</span></button>';
+            '<span class="show-setname-label">' + esc(s.name || t('show.unnamed')) + '</span></button>';
         }).join('') + '</div>';
       }
     }
@@ -7816,15 +7989,15 @@ function renderSelActions() {
   var host = $('sa-body'); if (!host) return;
   var n = selCount();
   var picked = activeSets().filter(function (s) { return !!selIds[s.id]; });
-  host.innerHTML = '<h3>' + n + ' selected</h3>' +
+  host.innerHTML = '<h3>' + esc(t('sel.selected', { n: n })) + '</h3>' +
     (picked.length ? '<div class="sel-names">' + picked.map(function (s) {
-      return '<button type="button" class="sel-name-row" data-unpick="' + s.id + '"><span>' + esc(s.name || 'Unnamed set') + '</span><span class="sel-name-x">✕</span></button>';
-    }).join('') + '</div>' : '<p class="dim">Nothing picked. Pick sets from the list or the map.</p>') +
+      return '<button type="button" class="sel-name-row" data-unpick="' + s.id + '"><span>' + esc(s.name || t('show.unnamed')) + '</span><span class="sel-name-x">✕</span></button>';
+    }).join('') + '</div>' : '<p class="dim">' + esc(t('sel.nothing')) + '</p>') +
     '<div class="sheet-actions">' +
-    '<button type="button" class="btn-secondary" id="sa-status"' + (n ? '' : ' disabled') + '>Change status</button>' +
-    '<button type="button" class="btn-secondary" id="sa-edit"' + (n ? '' : ' disabled') + '>Edit all</button>' +
-    '<button type="button" class="btn-danger" id="sa-delete"' + (n ? '' : ' disabled') + '>Delete all</button></div>' +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button></div>';
+    '<button type="button" class="btn-secondary" id="sa-status"' + (n ? '' : ' disabled') + '>' + esc(t('sel.status')) + '</button>' +
+    '<button type="button" class="btn-secondary" id="sa-edit"' + (n ? '' : ' disabled') + '>' + esc(t('sel.editall')) + '</button>' +
+    '<button type="button" class="btn-danger" id="sa-delete"' + (n ? '' : ' disabled') + '>' + esc(t('sel.deleteall')) + '</button></div>' +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button></div>';
   host.querySelectorAll('[data-unpick]').forEach(function (b) {
     b.addEventListener('click', function () {
       toggleSel(this.getAttribute('data-unpick'));
@@ -7888,7 +8061,7 @@ function renderBulkBar() {
     bulkSelected = false;
   } else {
     btn.hidden = false;
-    btn.textContent = 'Pick sets'; /* hj: renamed from Actions (Q237) — it is the picking door; the bar's Actions keeps the name alone */
+    btn.textContent = t('sel.picksets'); /* hj: renamed from Actions (Q237) — it is the picking door; the bar's Actions keeps the name alone */
   }
   renderShowButton();
 }
@@ -7933,14 +8106,14 @@ function bulkEditOptions() {
       var al = a.toLowerCase(), bl = b.toLowerCase();
       return al < bl ? -1 : (al > bl ? 1 : 0);
     });
-    out.push({ field: 'setType', label: 'Set type', options: stOpts });
+    out.push({ field: 'setType', label: t('form.settype'), options: stOpts });
   }
   if (setFieldOn('traptype')) {
     var ttOpts = ALL_TRAP_TYPES.slice();
     customOptionsFor('sf-type').forEach(function (t) {
       if (ttOpts.indexOf(t) === -1) ttOpts.push(t);
     });
-    out.push({ field: 'trapType', label: 'Trap type', options: ttOpts });
+    out.push({ field: 'trapType', label: t('form.traptype'), options: ttOpts });
   }
   /* hp (Q269): attractant options = the normal form's lists — sponsor
      products for the section plus his remembered entries, one A–Z run. */
@@ -7960,11 +8133,11 @@ function bulkEditOptions() {
     });
     return list;
   };
-  [['bait', 'Bait'], ['lure', 'Lure'], ['urine', 'Urine']].forEach(function (pair) {
+  [['bait', t('form.bait')], ['lure', t('form.lure')], ['urine', t('form.urine')]].forEach(function (pair) {
     if (!setFieldOn(pair[0])) return;
     out.push({ field: pair[0], label: pair[1], options: attrOptions(pair[0]) });
   });
-  out.push({ field: 'visual', label: 'Visual', options: attrOptions('visual') });
+  out.push({ field: 'visual', label: t('form.visual'), options: attrOptions('visual') });
   return out;
 }
 function openBulkEdit() {
@@ -7975,7 +8148,7 @@ function openBulkEdit() {
     /* hp (Q269): combo fields, built like the normal form's — an input
        plus its suggestion box inside the row's label. */
     return '<label class="bulk-edit-row">' + esc(f.label) +
-      '<input type="text" id="be-' + f.field + '" autocomplete="off" placeholder="(no change)">' +
+      '<input type="text" id="be-' + f.field + '" autocomplete="off" placeholder="' + esc(t('bulk.nochange')) + '">' +
       '<div class="suggest" id="be-' + f.field + '-suggest"></div></label>';
   }).join('');
   /* Item 21 (2026-11-25): docked — 861px of rows in a 705px card
@@ -7983,12 +8156,12 @@ function openBulkEdit() {
      stays (added below, as before); .form-dock's padding wins by
      standing later in styles.css. */
   showDockedModal('<div class="modal-scroll">' +
-    '<h3>Edit all ' + sets.length + ' sets</h3>' +
-    '<p>Set as many fields as you want — fields you leave alone stay as they are on each set. Bait, lure, urine and visual are added to what each set already has — never taken away.</p>' + rows +
+    '<h3>' + esc(t('bulk.editall', { n: sets.length })) + '</h3>' +
+    '<p>' + esc(t('bulk.intro')) + '</p>' + rows +
     '</div>' +
     '<div class="modal-actions">' +
-    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">Review changes</button></div></div>');
+    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(t('bulk.review')) + '</button></div></div>');
   $('modal').classList.add('sheet-dress'); /* gx: standard sheet dress for the bulk family */
   fields.forEach(function (f) {
     comboAttach('be-' + f.field, 'be-' + f.field + '-suggest',
@@ -7998,16 +8171,16 @@ function openBulkEdit() {
          it would join from the form — one bag per list, everywhere.
          (The Apply path below still remembers the applied values,
          as before; the two memories dedupe to one entry.) */
-      f.field === 'setType' ? { noneLabel: '(no change)', customKey: 'sf-settype' }
-      : f.field === 'trapType' ? { noneLabel: '(no change)', customKey: 'sf-type' }
-      : { noneLabel: '(no change)', customKey: f.field, customStore: 'entries' });
+      f.field === 'setType' ? { noneLabel: t('bulk.nochange'), customKey: 'sf-settype' }
+      : f.field === 'trapType' ? { noneLabel: t('bulk.nochange'), customKey: 'sf-type' }
+      : { noneLabel: t('bulk.nochange'), customKey: f.field, customStore: 'entries' });
   });
   $('m-cancel').onclick = function () { closeModal(); };
   $('m-ok').onclick = function () {
     var changes = [];
     fields.forEach(function (f) {
       var v = (($('be-' + f.field) || {}).value || '').trim();
-      if (v && v !== '(no change)') changes.push({ field: f.field, label: f.label, value: v });
+      if (v && v !== t('bulk.nochange')) changes.push({ field: f.field, label: f.label, value: v });
     });
     if (!changes.length) { closeModal(); toast('Nothing to change.'); return; }
     /* hp (Q269): a typed value is remembered exactly as the normal
@@ -8030,14 +8203,14 @@ function openBulkEditConfirm(changes) {
   if (!sets.length) { renderBulkBar(); return; }
   var n = sets.length;
   var lines = changes.map(function (c) {
-    var note = c.field === 'setType' ? ' (variations cleared)'
-      : (c.field === 'bait' || c.field === 'lure' || c.field === 'urine' || c.field === 'visual') ? ' (added to what is there now)' : '';
+    var note = c.field === 'setType' ? t('bulk.varcleared')
+      : (c.field === 'bait' || c.field === 'lure' || c.field === 'urine' || c.field === 'visual') ? t('bulk.added') : '';
     return '<p>' + esc(c.label) + ' → ' + esc(c.value) + note + '</p>';
   }).join('');
-  showModal('<h3>Change ' + n + ' sets?</h3>' + lines +
-    '<p>Fields you left alone stay as they are on each set.</p>' +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">Change ' + n + ' sets</button></div>');
+  showModal('<h3>' + esc(t('bulk.changeq', { n: n })) + '</h3>' + lines +
+    '<p>' + esc(t('bulk.leftalone')) + '</p>' +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(t('bulk.change', { n: n })) + '</button></div>');
   $('modal').classList.add('sheet-dress'); /* gx: standard sheet dress for the bulk family */
   $('m-cancel').onclick = function () { closeModal(); };
   $('m-ok').onclick = function () { closeModal(); applyBulkEdit(changes); };
@@ -8146,10 +8319,10 @@ function openBulkStatusPicker() {
   var colors = pinSchemeById(pinSchemeId()).colors;
   var rows = STATUS_VALUES.filter(function (k) { return k !== st && k !== 'missing'; }).map(function (k) {
     return '<button type="button" class="btn-secondary bulk-pick-row" data-st="' + k + '">' +
-      '<span class="bulk-dot" style="background:' + colors[k] + '"></span>' + esc(STATUS_LABELS[k]) + '</button>';
+      '<span class="bulk-dot" style="background:' + colors[k] + '"></span>' + esc(statusLabel(k)) + '</button>';
   }).join('');
-  showModal('<h3>Change ' + sets.length + ' sets to…</h3>' + rows +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button></div>');
+  showModal('<h3>' + esc(t('bulk.changeto', { n: sets.length })) + '</h3>' + rows +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button></div>');
   $('modal').classList.add('sheet-dress'); /* gx: standard sheet dress for the bulk family */
   $('m-cancel').onclick = function () { closeModal(); };
   var btns = document.querySelectorAll('#modal-card .bulk-pick-row');
@@ -8170,10 +8343,10 @@ function openBulkStatusPickerSel() {
   var colors = pinSchemeById(pinSchemeId()).colors;
   var rows = STATUS_VALUES.filter(function (k) { return k !== 'missing' && k !== uniform; }).map(function (k) {
     return '<button type="button" class="btn-secondary bulk-pick-row" data-st="' + k + '">' +
-      '<span class="bulk-dot" style="background:' + colors[k] + '"></span>' + esc(STATUS_LABELS[k]) + '</button>';
+      '<span class="bulk-dot" style="background:' + colors[k] + '"></span>' + esc(statusLabel(k)) + '</button>';
   }).join('');
-  showModal('<h3>Change ' + sets.length + ' sets to…</h3>' + rows +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button></div>');
+  showModal('<h3>' + esc(t('bulk.changeto', { n: sets.length })) + '</h3>' + rows +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button></div>');
   $('modal').classList.add('sheet-dress'); /* gx: standard sheet dress for the bulk family */
   $('m-cancel').onclick = function () { closeModal(); };
   var btns = document.querySelectorAll('#modal-card .bulk-pick-row');
@@ -8190,16 +8363,16 @@ function openBulkConfirm(target) {
   var ln = lineById(Store.data, activeLineId());
   var colors = pinSchemeById(pinSchemeId()).colors;
   var dateLine = target === 'active'
-    ? '<p>Date set becomes today, ' + fmtDate(todayISO()) + '.</p>'
+    ? '<p>' + esc(t('bulk.datebecomes', { date: fmtDate(todayISO()) })) + '</p>'
     : '';
-  showModal('<h3>Change ' + n + ' sets to ' + esc(STATUS_LABELS[target]) + '?</h3>' +
+  showModal('<h3>' + esc(t('bulk.changetoq', { n: n, status: statusLabel(target) })) + '</h3>' +
     '<p>' + esc(ln ? ln.name : '') + '</p>' +
-    '<p><span class="bulk-dot" style="background:' + colors[st] + '"></span> ' + esc(STATUS_LABELS[st]) + ' → ' +
-    '<span class="bulk-dot" style="background:' + colors[target] + '"></span> ' + esc(STATUS_LABELS[target]) + '</p>' +
+    '<p><span class="bulk-dot" style="background:' + colors[st] + '"></span> ' + esc(statusLabel(st)) + ' → ' +
+    '<span class="bulk-dot" style="background:' + colors[target] + '"></span> ' + esc(statusLabel(target)) + '</p>' +
     dateLine +
-    '<p>You can change any set back one at a time from Edit this set.</p>' +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">Change ' + n + ' sets</button></div>');
+    '<p>' + esc(t('bulk.changeback')) + '</p>' +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(t('bulk.change', { n: n })) + '</button></div>');
   $('m-cancel').onclick = function () { closeModal(); };
   $('m-ok').onclick = function () { closeModal(); applyBulkStatus(target); };
 }
@@ -8213,27 +8386,27 @@ function openBulkConfirmSel(target) {
   var ln = lineById(Store.data, activeLineId());
   var colors = pinSchemeById(pinSchemeId()).colors;
   var dateLine = target === 'active'
-    ? '<p>Date set becomes today, ' + fmtDate(todayISO()) + '.</p>'
+    ? '<p>' + esc(t('bulk.datebecomes', { date: fmtDate(todayISO()) })) + '</p>'
     : '';
   var counts = {};
   sets.forEach(function (s) { var k = normStatus(s.status); counts[k] = (counts[k] || 0) + 1; });
   var keys = Object.keys(counts);
   var fromLine;
   if (keys.length === 1) {
-    fromLine = '<p><span class="bulk-dot" style="background:' + colors[keys[0]] + '"></span> ' + esc(STATUS_LABELS[keys[0]]) + ' → ' +
-      '<span class="bulk-dot" style="background:' + colors[target] + '"></span> ' + esc(STATUS_LABELS[target]) + '</p>';
+    fromLine = '<p><span class="bulk-dot" style="background:' + colors[keys[0]] + '"></span> ' + esc(statusLabel(keys[0])) + ' → ' +
+      '<span class="bulk-dot" style="background:' + colors[target] + '"></span> ' + esc(statusLabel(target)) + '</p>';
   } else {
-    fromLine = '<p>Currently: ' + keys.map(function (k) {
-      return '<span class="bulk-dot" style="background:' + colors[k] + '"></span> ' + esc(STATUS_LABELS[k]) + ' ×' + counts[k];
+    fromLine = '<p>' + esc(t('bulk.currently')) + keys.map(function (k) {
+      return '<span class="bulk-dot" style="background:' + colors[k] + '"></span> ' + esc(statusLabel(k)) + ' ×' + counts[k];
     }).join(' · ') + '</p>';
   }
-  showModal('<h3>Change ' + n + ' sets to ' + esc(STATUS_LABELS[target]) + '?</h3>' +
+  showModal('<h3>' + esc(t('bulk.changetoq', { n: n, status: statusLabel(target) })) + '</h3>' +
     '<p>' + esc(ln ? ln.name : '') + '</p>' +
     fromLine +
     dateLine +
-    '<p>You can change any set back one at a time from Edit this set.</p>' +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">Change ' + n + ' sets</button></div>');
+    '<p>' + esc(t('bulk.changeback')) + '</p>' +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(t('bulk.change', { n: n })) + '</button></div>');
   $('m-cancel').onclick = function () { closeModal(); };
   $('m-ok').onclick = function () { closeModal(); applyBulkStatus(target); };
 }
@@ -8300,36 +8473,22 @@ function logStatus(l) {
   var s = l.setId ? getSet(l.setId) : null;
   return s ? normStatus(s.status) : '';
 }
-/* 2026-11-25 (Tanner): Species joins the family, and Visual + Audio
-   complete the attractants — Bait, Lure, Urine, Visual, Audio, Other
-   are all filterable now. */
 var DIM_DEFS = [
-  { key: 'fSetType', field: 'setType', label: 'Set Type' },
-  { key: 'fTrapType', field: 'trapType', label: 'Trap Type' },
-  { key: 'fSpecies', field: '__species', label: 'Species' },
-  { key: 'fLure', field: 'lure', label: 'Lure' },
-  { key: 'fBait', field: 'bait', label: 'Bait' },
-  { key: 'fUrine', field: 'urine', label: 'Urine' },
-  { key: 'fVisual', field: 'visual', label: 'Visual' },
-  { key: 'fAudio', field: 'audio', label: 'Audio' },
-  { key: 'fOther', field: 'other', label: 'Other Attractants' },
-  { key: 'fStatus', field: '__status', label: 'Trap Status' }
+  { key: 'fSetType', field: 'setType', label: 'Set Type', lk: 'sf.settype' },
+  { key: 'fTrapType', field: 'trapType', label: 'Trap Type', lk: 'sf.type' },
+  { key: 'fLure', field: 'lure', label: 'Lure', lk: 'form.lure' },
+  { key: 'fBait', field: 'bait', label: 'Bait', lk: 'form.bait' },
+  { key: 'fUrine', field: 'urine', label: 'Urine', lk: 'form.urine' },
+  { key: 'fOther', field: 'other', label: 'Other Attractants', lk: 'form.otherattr' },
+  { key: 'fStatus', field: '__status', label: 'Trap Status', lk: 'sc.trapstatus' }
 ];
-/* The Species column of the catches report (buildCatchesReport): an
-   Other-event log with no species entered prints its subtype label.
-   The Species filter reads through this same helper, so what a man
-   filters is exactly what the printed column shows. */
-function catchSpeciesLabel(l) {
-  return (l.otherType && !l.species) ? (OTHER_LABELS[l.otherType] || 'Other event') : (l.species || '');
-}
+function dimLabelText(def) { return def.lk ? t(def.lk) : def.label; }
 function dimValue(l, def) {
-  if (def.field === '__status') return logStatus(l);
-  if (def.field === '__species') return catchSpeciesLabel(l);
-  return l[def.field] || '';
+  return def.field === '__status' ? logStatus(l) : (l[def.field] || '');
 }
 function dimLabel(def, v) {
   if (!v) return def.field === '__status' ? '(deleted set)' : '(none)';
-  if (def.field === '__status') return STATUS_LABELS[v] || v;
+  if (def.field === '__status') return statusLabel(v); /* ca9 */
   return v;
 }
 function dimValues(def) {
@@ -8469,9 +8628,9 @@ function renderExportFilterBar() {
   var mc = $('exp-match-count');
   if (mc) {
     var total = activeLogs().length, match = exportFilteredLogs().length;
-    if (!total) mc.textContent = 'No catches logged yet.';
-    else if (!n) mc.textContent = total === 1 ? 'Your 1 catch will be in the report.' : 'All ' + total + ' catches will be in the report.';
-    else if (!match) mc.textContent = 'No catches match these filters.';
+    if (!total) mc.textContent = t('hist.empty');
+    else if (!n) mc.textContent = total === 1 ? t('rep.count.one') : t('rep.count.all', { n: total });
+    else if (!match) mc.textContent = t('hist.nomatch');
     else mc.textContent = match === 1 ? '1 of ' + total + ' catches matches these filters.' : match + ' of ' + total + ' catches match these filters.';
   }
   var fr = $('exp-from'), to = $('exp-to');
@@ -8480,12 +8639,12 @@ function renderExportFilterBar() {
 }
 function clearExportFilters() {
   exportUI.from = ''; exportUI.to = '';
-  exportUI.fSetType = []; exportUI.fTrapType = []; exportUI.fSpecies = []; exportUI.fLure = []; exportUI.fBait = []; exportUI.fUrine = []; exportUI.fVisual = []; exportUI.fAudio = []; exportUI.fOther = []; exportUI.fStatus = [];
+  exportUI.fSetType = []; exportUI.fTrapType = []; exportUI.fLure = []; exportUI.fBait = []; exportUI.fUrine = []; exportUI.fOther = []; exportUI.fStatus = [];
 }
 
 function renderHistChips() {
   var dc = $('hist-disp-chips');
-  var defs = [['all', 'All'], ['kept', 'Dispatched'], ['kept-alive', 'Kept alive'], ['released', 'Released'], ['transported', 'Transported'], ['discarded', 'Discarded']];
+  var defs = [['all', t('common.all')], ['kept', dispLabel('kept')], ['kept-alive', t('disp.alive')], ['released', t('disp.released')], ['transported', t('disp.transported')], ['discarded', t('disp.discarded')]];
   dc.innerHTML = defs.map(function (d) {
     return '<button type="button" class="chip' + (histUI.disp === d[0] ? ' on' : '') + '" data-disp="' + d[0] + '">' + d[1] + '</button>';
   }).join('');
@@ -8506,9 +8665,9 @@ function renderHistSummary(logs) {
     if (dispOf(l) === 'released') released += c;
     if (l.species) sps[l.species] = true;
   });
-  el.innerHTML = '<strong>Season ' + esc(sy) + '</strong><span class="dim"> · ' + catches +
-    ' catch' + (catches === 1 ? '' : 'es') + ' · ' + Object.keys(sps).length +
-    ' species · ' + released + ' released</span>';
+  el.innerHTML = '<strong>' + esc(t('hist.seasonword', { sy: sy })) + '</strong><span class="dim"> · ' + catches +
+    ' ' + t(catches === 1 ? 'hist.catch' : 'hist.catches') + ' · ' + Object.keys(sps).length +
+    ' ' + t('hist.speciesword') + ' · ' + released + ' ' + t('hist.releasedword') + '</span>';
 }
 
 /* One log entry row. showDate adds the day label (used in the By-species view).
@@ -8521,11 +8680,11 @@ function logRowHtml(l, showDate) {
     (function () { var a = allAttrSummary(l); return a ? ' · ' + esc(a) : ''; })();
   var title;
   if (l.otherType) {
-    var ol = OTHER_LABELS[l.otherType] || 'Other event';
+    var ol = otherLabel(l.otherType);
     title = '<span class="lr-species">' + esc(l.species || ol) + '</span>' +
       (l.species ? ' <span class="badge other-ev">' + esc(ol) + '</span>' : '');
   } else {
-    title = '<span class="lr-species">' + esc(l.species) + '</span>';
+    title = '<span class="lr-species">' + esc(dispSpeciesName(l.species)) + '</span>';
   }
   return '<div class="log-row' + (expanded ? ' expanded' : '') + '" data-log="' + l.createdAt + '">' +
     '<div class="lr-top">' + title +
@@ -8541,10 +8700,10 @@ function logRowHtml(l, showDate) {
     (function () {
       if (l.otherType || !l.species || !tagRecordsOn() || !isTagSpecies(l.species)) return '';
       var sum = (l.tagNumber || '').trim()
-        ? 'Tag № ' + esc(l.tagNumber) + (l.tagDate ? ' · tagged ' + esc(fmtDate(l.tagDate)) : '')
-        : 'Not tagged yet';
+        ? t('tag.no') + esc(l.tagNumber) + (l.tagDate ? t('tag.tagged') + esc(fmtDate(l.tagDate)) : '')
+        : t('tag.none');
       return '<div class="tag-line"><span class="dim">' + sum + '</span>' +
-        '<button type="button" class="btn-small btn-secondary" data-tag-edit="' + l.id + '">Tag record</button></div>';
+        '<button type="button" class="btn-small btn-secondary" data-tag-edit="' + l.id + '">' + esc(t('tag.record')) + '</button></div>';
     })() + '</div>';
 }
 
@@ -8565,7 +8724,7 @@ function renderHistByDate(list) {
     var sy = l.seasonYear || seasonYearOf(l.date);
     if (sy !== lastSY) {
       if (curDay !== null) { html += '</div>'; curDay = null; }
-      html += '<div class="season-group-head">Season ' + esc(sy) + '</div>';
+      html += '<div class="season-group-head">' + esc(t('hist.seasonword', { sy: sy })) + '</div>';
       lastSY = sy;
     }
     if (l.date !== curDay) {
@@ -8574,7 +8733,7 @@ function renderHistByDate(list) {
       list.forEach(function (m) { if (m.date === l.date && (m.seasonYear || seasonYearOf(m.date)) === sy) dayCatches += normCount(m); });
       var shut = !!f.collapsed[l.date];
       html += '<div class="day-group"><button type="button" class="day-head" data-day="' + esc(l.date) + '">' +
-        esc(dayLabel(l.date)) + ' <span class="dim">· ' + dayCatches + ' catch' + (dayCatches === 1 ? '' : 'es') + '</span>' +
+        esc(dayLabel(l.date)) + ' <span class="dim">· ' + dayCatches + ' ' + t(dayCatches === 1 ? 'hist.catch' : 'hist.catches') + '</span>' +
         '<span class="chev' + (shut ? '' : ' open') + '">›</span></button>' + /* gw scope 5: standard chevron */
         '<div class="day-body"' + (shut ? ' hidden' : '') + '>';
       curDay = l.date;
@@ -8594,7 +8753,7 @@ function renderHistByTrapType(list) {
   var f = histUI;
   var groups = {};
   list.forEach(function (l) {
-    var tt = l.trapType || 'Unknown trap type';
+    var tt = l.trapType || t('hist.unknowntrap');
     var g = groups[tt] || (groups[tt] = { logs: [], kept: 0, alive: 0, released: 0, transported: 0, total: 0 });
     var c = normCount(l);
     g.logs.push(l); g.total += c;
@@ -8609,15 +8768,15 @@ function renderHistByTrapType(list) {
   names.forEach(function (tt) {
     var g = groups[tt], open = !!f.ttOpen[tt];
     var parts = [];
-    if (g.kept) parts.push(g.kept + ' kept');
-    if (g.alive) parts.push(g.alive + ' kept alive');
-    if (g.released) parts.push(g.released + ' released');
-    if (g.transported) parts.push(g.transported + ' transported/released');
+    if (g.kept) parts.push(g.kept + ' ' + t('hist.kept'));
+    if (g.alive) parts.push(g.alive + ' ' + t('hist.keptalive'));
+    if (g.released) parts.push(g.released + ' ' + t('hist.released'));
+    if (g.transported) parts.push(g.transported + ' ' + t('hist.transport'));
     html += '<div class="sp-group"><button type="button" class="sp-head tt-head" data-tt="' + esc(tt) + '">' +
       '<span class="sp-name">' + esc(tt) + '</span>' +
       '<span class="sp-total">×' + g.total + '</span>' +
       '<span class="chev' + (open ? ' open' : '') + '">›</span></button>' + /* gw scope 5: standard chevron */
-      '<div class="dim sp-sub">' + esc(parts.join(' · ') || 'no catches') + '</div>';
+      '<div class="dim sp-sub">' + esc(parts.join(' · ') || t('hist.nocatches')) + '</div>';
     if (open) {
       html += '<div class="sp-body">';
       g.logs.forEach(function (l) { html += logRowHtml(l, true); });
@@ -8661,14 +8820,14 @@ function renderHistory() {
   }
   if (!logs.length) {
     renderHistSummary([]);
-    box.innerHTML = '<div class="empty"><div class="big"><img class="bi inv" src="assets/icons/logbook.png" alt=""></div>No catches logged yet.<br>Tap a set pin on the map to log your first catch.</div>';
+    box.innerHTML = '<div class="empty"><div class="big"><img class="bi inv" src="assets/icons/logbook.png" alt=""></div>' + esc(t('hist.empty')) + '<br>' + esc(t('hist.empty.tail')) + '</div>';
     holdListHeight(box, histFiltering);
     return;
   }
   var list = histFilteredLogs();
   renderHistSummary(list);
   if (!list.length) {
-    box.innerHTML = '<div class="empty"><div class="big">🔍</div>No catches match those filters.</div>';
+    box.innerHTML = '<div class="empty"><div class="big">🔍</div>' + esc(t('hist.nomatch')) + '</div>';
     holdListHeight(box, histFiltering);
     return;
   }
@@ -8741,8 +8900,8 @@ function renderScorecardTab() {
   if (!box) return;
   var u = scoreUI;
   var thisSY = seasonYearOf(todayISO());
-  var seasonLabel = u.season === 'this' ? 'Season ' + thisSY
-    : (u.season === 'last' ? 'Season ' + prevSeasonYear(thisSY) : 'All-time');
+  var seasonLabel = u.season === 'this' ? t('sc.season', { sy: thisSY })
+    : (u.season === 'last' ? t('sc.season', { sy: prevSeasonYear(thisSY) }) : t('sc.alltime'));
   /* species options from catches in the season window */
   var seen = {};
   activeLogs().forEach(function (l) {
@@ -8770,23 +8929,21 @@ function renderScorecardTab() {
       return '<button type="button" data-' + attr + '="' + o[0] + '">' + o[1] + '</button>';
     }).join('') + '</div>';
   }
-  var html = segBtns('sc-season-seg', 'season', [['this', 'This Season'], ['last', 'Last Season'], ['all', 'All-Time']]) +
-    segBtns('sc-by-seg', 'by', [['lure', 'By Lure'], ['bait', 'By Bait'], ['urine', 'By Urine'], ['visual', 'By Visual'], ['audio', 'By Audio'], ['other', 'By Other']]) +
-    '<label class="field" for="sc-species">Species</label>' +
-    '<select id="sc-species"><option value="">All species</option>' +
-    speciesList.map(function (sp) { return '<option value="' + esc(sp) + '"' + (u.species === sp ? ' selected' : '') + '>' + esc(sp) + '</option>'; }).join('') +
+  var html = segBtns('sc-season-seg', 'season', [['this', t('sc.thisseason')], ['last', t('sc.lastseason')], ['all', t('sc.alltime')]]) +
+    segBtns('sc-by-seg', 'by', [['lure', t('sc.bylure')], ['bait', t('sc.bybait')], ['urine', t('sc.byurine')], ['visual', t('sc.byvisual')], ['audio', t('sc.byaudio')], ['other', t('sc.byother')]]) +
+    '<label class="field" for="sc-species">' + esc(t('sc.species')) + '</label>' +
+    '<select id="sc-species"><option value="">' + esc(t('sc.allspecies')) + '</option>' +
+    speciesList.map(function (sp) { return '<option value="' + esc(sp) + '"' + (u.species === sp ? ' selected' : '') + '>' + esc(dispSpeciesName(sp)) + '</option>'; }).join('') +
     '</select>';
   var total = 0;
   data.rows.forEach(function (r) { total += r.catches; });
   var noun = u.by;
-  var PHRASE = { lure: 'lure', bait: 'bait', urine: 'urine', visual: 'visual attractants', audio: 'audio attractants', other: 'other attractants' };
-  var phrase = PHRASE[noun] || noun;
-  var nounCap = (noun === 'other') ? 'Other Attractants' : noun.charAt(0).toUpperCase() + noun.slice(1);
+  var phrase = t('sc.phrase.' + noun);
+  var nounCap = (noun === 'other') ? t('sc.cap.other') : phrase.charAt(0).toUpperCase() + phrase.slice(1);
   if (!data.rows.length && !data.unspec.catches) {
-    html += '<div class="empty"><div class="big">🎯</div>No catches logged' +
-      (u.season === 'all' ? ' yet.' : ' for this filter yet.') + '<br>Log a catch and the scorecard fills in.</div>';
+    html += '<div class="empty"><div class="big">🎯</div>' + esc(u.season === 'all' ? t('sc.empty.all') : t('sc.empty.filter')) + '<br>' + esc(t('sc.empty.tail')) + '</div>';
   } else {
-    var seasonShort = u.season === 'this' ? 'This Season' : (u.season === 'last' ? 'Last Season' : 'All-Time');
+    var seasonShort = u.season === 'this' ? t('sc.thisseason') : (u.season === 'last' ? t('sc.lastseason') : t('sc.alltime'));
     html += '<div class="sc-results"><div class="sc-results-head"><span>' + nounCap + ' · ' + seasonShort + '</span></div>' +
     data.rows.map(function (g) {
       var sp = sponsorForProduct(g.name);
@@ -8795,16 +8952,15 @@ function renderScorecardTab() {
           '<img src="' + esc(sp.brandLogo) + '" alt="' + esc(sp.name) + ' logo"></button>'
         : '';
       return '<div class="sc-row">' + chip + '<span class="sc-name">' + esc(g.name) + '</span>' +
-        '<span class="dim">' + g.nsets + ' set' + (g.nsets === 1 ? '' : 's') + '</span>' +
-        '<span class="sc-rate"><strong>' + g.catches + '</strong> caught</span></div>';
+        '<span class="dim">' + esc(t('sc.sets', { n: g.nsets, sets: t(g.nsets === 1 ? 'common.set' : 'common.sets') })) + '</span>' +
+        '<span class="sc-rate"><strong>' + g.catches + '</strong> ' + esc(t('sc.caught')) + '</span></div>';
     }).join('') + '</div>';
-    html += '<p class="dim" style="margin-top:8px">A catch credits every ' + phrase + ' on the set — totals can exceed the catch count.</p>';
+    html += '<p class="dim" style="margin-top:8px">' + esc(t('sc.credit', { phrase: phrase })) + '</p>';
   }
   /* unspecified bucket: below the rankings, never competing in them */
   if (data.unspec.catches) {
-    html += '<div class="warnbox green"><div class="wb-title">Unspecified ' + nounCap + '</div>' +
-      data.unspec.catches + ' caught across ' + data.unspec.nsets + ' set' + (data.unspec.nsets === 1 ? '' : 's') +
-      ' with no ' + phrase + ' recorded. Fill in the ' + phrase + ' on those sets and apply it to past catches to move them into the rankings.</div>';
+    html += '<div class="warnbox green"><div class="wb-title">' + esc(t('sc.unspec.title', { cap: nounCap })) + '</div>' +
+      esc(t('sc.unspec.body', { c: data.unspec.catches, n: data.unspec.nsets, sets: t(data.unspec.nsets === 1 ? 'common.set' : 'common.sets'), phrase: phrase })) + '</div>';
   }
   /* head-to-head */
   var h2h = '';
@@ -8814,21 +8970,21 @@ function renderScorecardTab() {
       data.rows.forEach(function (r) { if (r.name === nm) g = r; });
       if (!g) return '';
       return '<div class="card" style="flex:1;margin:0"><h3>' + esc(nm) + '</h3>' +
-        '<div class="big-num">' + g.catches + '</div><p class="dim">caught · ' + g.nsets + ' set' + (g.nsets === 1 ? '' : 's') + '</p></div>';
+        '<div class="big-num">' + g.catches + '</div><p class="dim">' + esc(t('sc.caughtsets', { n: g.nsets, sets: t(g.nsets === 1 ? 'common.set' : 'common.sets') })) + '</p></div>';
     }).join('') + '</div>';
   } else if (u.h2hA && u.h2hA === u.h2hB) {
-    h2h = '<p class="dim" style="margin-top:10px">Pick two different ' + (u.by === 'lure' ? 'lures' : (u.by === 'bait' ? 'baits' : (u.by === 'urine' ? 'urines' : phrase))) + ' to compare.</p>';
+    h2h = '<p class="dim" style="margin-top:10px">' + esc(t('sc.h2h.diff', { plural: (u.by === 'lure' || u.by === 'bait' || u.by === 'urine') ? t('sc.plural.' + u.by) : phrase })) + '</p>';
   }
   function h2hOpts(sel) {
     return h2hNames().map(function (n) {
       return '<option value="' + esc(n) + '"' + (sel === n ? ' selected' : '') + '>' + esc(n) + '</option>';
     }).join('');
   }
-  html += '<div class="card" id="sc-h2h-card" style="margin-top:12px"><h3>Head-to-Head</h3>' +
-    '<div class="btn-row"><div><label class="field" for="sc-h2h-a">First</label>' +
-    '<select id="sc-h2h-a"><option value="">Pick one…</option>' + h2hOpts(u.h2hA) + '</select></div>' +
-    '<div><label class="field" for="sc-h2h-b">Second</label>' +
-    '<select id="sc-h2h-b"><option value="">Pick one…</option>' + h2hOpts(u.h2hB) + '</select></div></div>' +
+  html += '<div class="card" id="sc-h2h-card" style="margin-top:12px"><h3>' + esc(t('sc.h2h')) + '</h3>' +
+    '<div class="btn-row"><div><label class="field" for="sc-h2h-a">' + esc(t('sc.first')) + '</label>' +
+    '<select id="sc-h2h-a"><option value="">' + esc(t('sc.pickone')) + '</option>' + h2hOpts(u.h2hA) + '</select></div>' +
+    '<div><label class="field" for="sc-h2h-b">' + esc(t('sc.second')) + '</label>' +
+    '<select id="sc-h2h-b"><option value="">' + esc(t('sc.pickone')) + '</option>' + h2hOpts(u.h2hB) + '</select></div></div>' +
     h2h + '</div>';
   /* im (Q308, Tanner): the Sponsored Products directory is OUT of the
      Scorecard — redundant, by his reasoning: a sponsored product he has
@@ -8837,14 +8993,14 @@ function renderScorecardTab() {
      results page. Sponsors keep the rankings chip (opens their bio),
      the bait/lure lists, and the back of the app. The honesty line
      stays dead last. */
-  html += '<div class="scorecard-honesty"><strong>Scorecard rankings are earned from real catch data \u2014 never bought.</strong></div>';
+  html += '<div class="scorecard-honesty"><strong>' + esc(t('sc.honesty')) + '</strong></div>';
   box.innerHTML = html;
   var sub = $('scorecard-sub');
   box.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('.sc-chip') : null;
     if (b) openSponsorBio(b.getAttribute('data-sp'));
   });
-  if (sub) sub.textContent = seasonLabel + ' · ' + total + ' caught' + (u.species ? ' · ' + u.species : '') + '.';
+  if (sub) sub.textContent = seasonLabel + ' · ' + total + ' ' + t('sc.caught') + (u.species ? ' · ' + dispSpeciesName(u.species) : '') + '.';
   function segWire(id, key, attr) {
     var seg = $(id);
     if (!seg) return;
@@ -8880,14 +9036,14 @@ function renderTotals() {
   var box = $('totals-body');
   var logs = activeLogs();
   if (!logs.length) {
-    box.innerHTML = '<div class="empty"><div class="big"><img class="bi inv" src="assets/icons/barchart.png" alt=""></div>Nothing to total yet.</div>';
+    box.innerHTML = '<div class="empty"><div class="big"><img class="bi inv" src="assets/icons/barchart.png" alt=""></div>' + esc(t('totals.empty')) + '</div>';
     return;
   }
   var years = {};
   logs.forEach(function (l) { years[l.seasonYear || seasonYearOf(l.date)] = true; });
   var yearList = Object.keys(years).sort().reverse();
   var sy = yearList[0];
-  $('totals-sub').textContent = 'Season ' + sy + ' · ' + logs.length + ' log entries all-time.';
+  $('totals-sub').textContent = t('totals.sub', { sy: sy, n: logs.length });
   var bySpecies = {}, bySet = {}, byDisp = { kept: 0, alive: 0, released: 0, transported: 0 };
   var byDispSp = { kept: {}, alive: {}, released: {}, transported: {} }; /* Q61: species caught under each disposition */
   var byMonth = {}; /* ge: catches grouped by calendar month, 'YYYY-MM' keys */
@@ -8926,7 +9082,7 @@ function renderTotals() {
     byTrapType[ttKey] = byTrapType[ttKey] || { kept: 0, alive: 0, released: 0, transported: 0 };
     byTrapType[ttKey][bucket] += c;
   });
-  function rows(obj, withSetup, prefix) {
+  function rows(obj, withSetup, prefix, isSpecies) {
     /* 2026-10-01 (Tanner): the headline number is TOTAL caught — a released
        animal was still caught. Disposition breakdown hides behind the tap.
        Sorted by the total actually displayed, highest to lowest. */
@@ -8934,9 +9090,9 @@ function renderTotals() {
     return Object.keys(obj).sort(function (a, b) { return tot(obj[b]) - tot(obj[a]); }).map(function (k) {
       var o = obj[k], sub = [];
       var setup = withSetup ? setSetup[k] : null;
-      if (o.alive) sub.push(o.alive + ' kept alive');
-      if (o.released) sub.push(o.released + ' released');
-      if (o.transported) sub.push(o.transported + ' transported');
+      if (o.alive) sub.push(o.alive + ' ' + t('totals.sub.alive'));
+      if (o.released) sub.push(o.released + ' ' + t('totals.sub.released'));
+      if (o.transported) sub.push(o.transported + ' ' + t('totals.sub.transported'));
       /* Rows show the title (name + total caught) only. The
          disposition breakdown and (for sets) the setup fields hide behind a
          tap, so the tab reads clean. gm: each card passes its own key
@@ -8946,7 +9102,7 @@ function renderTotals() {
       var open = hasDetail && !!totalsExpanded[key];
       var html = '<div class="rowline' + (setup ? ' totals-setrow' : '') + '"' +
         (hasDetail ? ' data-totkey="' + esc(key) + '"' : '') + '>' +
-        '<span>' + (hasDetail ? '<span class="tchev">' + (open ? '▾' : '▸') + '</span> ' : '') + esc(k) +
+        '<span>' + (hasDetail ? '<span class="tchev">' + (open ? '▾' : '▸') + '</span> ' : '') + esc(isSpecies ? dispSpeciesName(k) : (k === 'Unspecified' ? t('common.unspecified') : k)) +
         '</span><span class="big-num">' + tot(o) + '</span></div>';
       if (hasDetail) {
         html += '<div class="totals-detail"' + (open ? '' : ' hidden') + '>' +
@@ -8974,11 +9130,11 @@ function renderTotals() {
     };
   });
   function setupDetailHtml(st) {
-    var fields = [['Bait', st.bait], ['Lure', st.lure], ['Urine', st.urine],
-      ['Other', st.other], ['Trap', st.trap], ['Set type', st.setType]];
-    if (st.traps > 1) fields.push(['Traps', String(st.traps)]);
+    var fields = [[t('form.bait'), st.bait], [t('form.lure'), st.lure], [t('form.urine'), st.urine],
+      [t('form.otherattr'), st.other], [t('form.trap'), st.trap], [t('form.settype'), st.setType]];
+    if (st.traps > 1) fields.push([t('totals.traps'), String(st.traps)]);
     return fields.map(function (f) {
-      return '<div><span class="dim">' + f[0] + ':</span> ' + (f[1] ? esc(f[1]) : '<span class="dim">None</span>') + '</div>';
+      return '<div><span class="dim">' + esc(f[0]) + ':</span> ' + (f[1] ? esc(f[1]) : '<span class="dim">' + esc(t('common.none')) + '</span>') + '</div>';
     }).join('');
   }
   box.innerHTML = totalsSectionCards();
@@ -8997,16 +9153,16 @@ function renderTotals() {
   }
   function totalsSectionCards() {
     var tc = totalsCollapsed(), cards = '';
-    cards += '<div class="card totals-card">' + totalsCardHead('species', 'By Species') + '<div class="totals-card-body"' + (tc.species ? ' hidden' : '') + '>' + rows(bySpecies, false) + '</div></div>';
-    cards += '<div class="card totals-card">' + totalsCardHead('set', 'By Set') + '<div class="totals-card-body"' + (tc.set ? ' hidden' : '') + '>' + rows(bySet, true) + '</div></div>';
-    cards += '<div class="card totals-card">' + totalsCardHead('settype', 'By Set Type') + '<div class="totals-card-body"' + (tc.settype ? ' hidden' : '') + '>' + rows(bySetType, false, 'st:') + '</div></div>';
-    cards += '<div class="card totals-card">' + totalsCardHead('traptype', 'By Trap Type') + '<div class="totals-card-body"' + (tc.traptype ? ' hidden' : '') + '>' + rows(byTrapType, false, 'tt:') + '</div></div>';
+    cards += '<div class="card totals-card">' + totalsCardHead('species', t('totals.byspecies')) + '<div class="totals-card-body"' + (tc.species ? ' hidden' : '') + '>' + rows(bySpecies, false, null, true) + '</div></div>';
+    cards += '<div class="card totals-card">' + totalsCardHead('set', t('totals.byset')) + '<div class="totals-card-body"' + (tc.set ? ' hidden' : '') + '>' + rows(bySet, true) + '</div></div>';
+    cards += '<div class="card totals-card">' + totalsCardHead('settype', t('totals.bysettype')) + '<div class="totals-card-body"' + (tc.settype ? ' hidden' : '') + '>' + rows(bySetType, false, 'st:') + '</div></div>';
+    cards += '<div class="card totals-card">' + totalsCardHead('traptype', t('totals.bytraptype')) + '<div class="totals-card-body"' + (tc.traptype ? ' hidden' : '') + '>' + rows(byTrapType, false, 'tt:') + '</div></div>';
     {
-      var names = [['kept', 'Dispatched'], ['alive', 'Kept alive'], ['released', 'Released'], ['transported', 'Transported']];
+      var names = [['kept', dispLabel('kept')], ['alive', t('disp.alive')], ['released', t('disp.released')], ['transported', t('disp.transported')]];
       /* Q86 (2026-10-01): Tanner — sort largest count first, it reads cleaner. */
       names.sort(function (a, b) { return (byDisp[b[0]] || 0) - (byDisp[a[0]] || 0); });
       /* Q61: each disposition row taps open to show what was caught under it. */
-      cards += '<div class="card totals-card">' + totalsCardHead('disposition', 'By Disposition') + '<div class="totals-card-body"' + (tc.disposition ? ' hidden' : '') + '>' + names.map(function (n) {
+      cards += '<div class="card totals-card">' + totalsCardHead('disposition', t('totals.bydisp')) + '<div class="totals-card-body"' + (tc.disposition ? ' hidden' : '') + '>' + names.map(function (n) {
         var b = n[0], sp = byDispSp[b];
         var keys = Object.keys(sp).sort(function (a, c) { return sp[c] - sp[a]; });
         var hasDetail = keys.length > 0;
@@ -9017,13 +9173,13 @@ function renderTotals() {
           '</span><span class="big-num">' + byDisp[b] + '</span></div>';
         if (hasDetail) {
           dhtml += '<div class="totals-detail"' + (dopen ? '' : ' hidden') + '>' + keys.map(function (s) {
-            return '<div class="rowline"><span>' + esc(s) + '</span><span class="big-num">' + sp[s] + '</span></div>';
+            return '<div class="rowline"><span>' + esc(dispSpeciesName(s)) + '</span><span class="big-num">' + sp[s] + '</span></div>';
           }).join('') + '</div>';
         }
         return dhtml;
       }).join('') + '</div></div>';
     }
-    cards += '<div class="card totals-card">' + totalsCardHead('month', 'By Month') + '<div class="totals-card-body"' + (tc.month ? ' hidden' : '') + '>' + monthRows() + '</div></div>';
+    cards += '<div class="card totals-card">' + totalsCardHead('month', t('totals.bymonth')) + '<div class="totals-card-body"' + (tc.month ? ' hidden' : '') + '>' + monthRows() + '</div></div>';
     return cards;
   }
   /* ge: By Month rows — chronological, so the season reads in the order it
@@ -9034,10 +9190,10 @@ function renderTotals() {
     function tot(o) { return o.kept + o.alive + o.released + o.transported; }
     return Object.keys(byMonth).sort().map(function (mk) {
       var o = byMonth[mk], sub = [];
-      if (o.alive) sub.push(o.alive + ' kept alive');
-      if (o.released) sub.push(o.released + ' released');
-      if (o.transported) sub.push(o.transported + ' transported');
-      var label = MN[parseInt(mk.slice(5, 7), 10) - 1] + ' ' + mk.slice(0, 4);
+      if (o.alive) sub.push(o.alive + ' ' + t('totals.sub.alive'));
+      if (o.released) sub.push(o.released + ' ' + t('totals.sub.released'));
+      if (o.transported) sub.push(o.transported + ' ' + t('totals.sub.transported'));
+      var label = new Date(parseInt(mk.slice(0, 4), 10), parseInt(mk.slice(5, 7), 10) - 1, 1).toLocaleDateString(appLocale(), { month: 'long' }) + ' ' + mk.slice(0, 4); /* ca9: localized month names */
       var key = 'mo:' + mk;
       var hasDetail = sub.length > 0;
       var open = hasDetail && !!totalsExpanded[key];
@@ -9099,21 +9255,21 @@ function revealFirstMatch(input, row) {
 }
 
 function renderSeasons(filter) {
-  var d = stateData();
+  var d = locStateData(); /* ca9: QC French overlay in fr mode */
   var entry = stateEntry(activeStateCode());
   if (!d) {
-    $('seasons-list').innerHTML = '<p class="dim">No season data loaded.</p>';
+    $('seasons-list').innerHTML = '<p class="dim">' + esc(t('seasons.nodata')) + '</p>';
     return;
   }
-  $('seasons-title').textContent = 'Season Reminders — ' + d.state_name;
-  $('seasons-sub').textContent = d.season_year + ' season year' + (entry && entry.provisional ? ' · data provisional' : '');
+  $('seasons-title').textContent = t('seasons.title', { name: jurisName(activeStateCode(), d.state_name) });
+  $('seasons-sub').textContent = t('seasons.sub', { year: d.season_year }) + (entry && entry.provisional ? ' · ' + t('seasons.provisional') : '');
   $('seasons-disclaimer').innerHTML = '<div class="wb-title">⚠ ' + esc(REMINDER_LINE) + '</div>' + esc(d.disclaimer || '');
   var rl = $('seasons-regs');
   if (d.regs_url) {
     rl.hidden = false;
     rl.href = d.regs_url;
-    rl.innerHTML = 'Official ' + esc(d.state_name) + ' trapping regulations' +
-      (d.regs_kind === 'page' ? ' <span class="dim">(agency site)</span>' : ' <span class="dim">(PDF)</span>');
+    rl.innerHTML = esc(t('seasons.regs', { name: jurisName(activeStateCode(), d.state_name) })) +
+      (d.regs_kind === 'page' ? ' <span class="dim">' + esc(t('seasons.regs.page')) + '</span>' : ' <span class="dim">' + esc(t('seasons.regs.pdf')) + '</span>');
   } else {
     rl.hidden = true;
     rl.removeAttribute('href');
@@ -9136,20 +9292,20 @@ function renderSeasons(filter) {
 function renderSeasonsList(filter) {
   var d = stateData();
   if (!d) {
-    $('seasons-list').innerHTML = '<p class="dim">No season data loaded.</p>';
+    $('seasons-list').innerHTML = '<p class="dim">' + esc(t('seasons.nodata')) + '</p>';
     return;
   }
   var q = (filter || '').toLowerCase();
-  var list = sortSpeciesAlpha(stateSpecies().filter(function (sp) {
-    return !q || sp.common_name.toLowerCase().indexOf(q) !== -1;
+  var list = sortSpeciesAlpha(locStateSpecies().filter(function (sp) {
+    return !q || sp.common_name.toLowerCase().indexOf(q) !== -1 || spName(sp).toLowerCase().indexOf(q) !== -1;
   }));
   $('seasons-list').innerHTML = list.length ? list.map(function (sp) {
     var info = speciesSeasonInfo(sp);
     return '<button type="button" class="species-row" data-sp="' + esc(sp.common_name) + '">' + speciesIcon(sp.common_name) +
-      '<span class="sp-name">' + esc(sp.common_name) +
+      '<span class="sp-name">' + esc(spName(sp)) +
       (sp.scientific_name ? '<span class="sci">' + esc(sp.scientific_name) + '</span>' : '') + '</span>' +
       '<span class="badge ' + info.badgeClass + '">' + info.badge + '</span>' + '</button>';
-  }).join('') : '<p class="dim">No species match.</p>';
+  }).join('') : '<p class="dim">' + esc(t('seasons.nomatch')) + '</p>';
   var btns = $('seasons-list').querySelectorAll('.species-row');
   for (var i = 0; i < btns.length; i++) {
     btns[i].onclick = function (e) {
@@ -9186,9 +9342,9 @@ function renderSeasonsCompliance(d) {
     h += '<p class="rules-sec">' + esc(sec.heading) + '</p><ul class="rules-list">' +
       (sec.items || []).map(function (it) { return '<li>' + esc(it) + '</li>'; }).join('') + '</ul>';
   });
-  h += '<p class="dim rules-src">Sources: ' + (r.sources || []).map(function (s) {
+  h += '<p class="dim rules-src">' + esc(t('rules.sources')) + (r.sources || []).map(function (s) {
     return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + '</a>';
-  }).join(' · ') + '<br>Updated ' + esc(r.updated) + '</p></div></div>';
+  }).join(' · ') + '<br>' + esc(t('rules.updated')) + esc(r.updated) + '</p></div></div>';
   box.innerHTML = h;
   box.hidden = false;
   $('rules-toggle').onclick = function () {
@@ -9221,6 +9377,9 @@ var GAP_CAT_LABELS = {
   7: 'Nonresident trappers', 8: 'Nuisance wildlife work', 9: 'Incidental catch',
   10: 'Snare construction', 11: 'Setbacks', 12: 'Carcasses & waste'
 };
+/* i18n: category headings follow the app language; the rule text under
+   them is state data prose and stays English. */
+function gapCatLabel(cat) { return t('gap.cat.' + cat); }
 function gapEntries(code, cat) {
   var all = (window.OPOSSUM_FOOT_GAP_DATA || {})[code || activeStateCode()] || [];
   if (!cat) return all;
@@ -9242,17 +9401,15 @@ function renderSeasonsGap(d) {
   function sec(cat, extra) {
     var list = gapEntries(code, cat);
     if (!list.length) return;
-    var h = '<p class="rules-sec">' + esc(GAP_CAT_LABELS[cat]) + '</p><ul class="rules-list">' +
+    var h = '<p class="rules-sec">' + esc(gapCatLabel(cat)) + '</p><ul class="rules-list">' +
       list.map(function (e) { return '<li>' + esc(e.rule) + '</li>'; }).join('') + '</ul>';
     if (extra) h += extra;
     secs.push(h);
   }
-  var tags = trapTagEntries();
-  sec(1, tags.length
-    ? '<p class="dim">Your trap tag' + (tags.length > 1 ? 's' : '') + ':</p>' + tags.map(function (t) {
-        return '<p class="dim" style="margin-top:2px"><strong>' + esc(t.text) + '</strong></p>';
-      }).join('')
-    : '<p class="dim">You haven\'t saved your trap tag yet — add it in Paperwork, under My Trap Tag, and it will show here with this rule.</p>');
+  var tag = (Store.data.trapTag || '').trim();
+  sec(1, tag
+    ? '<p class="dim">' + esc(t('gap.yourtag')) + '<strong>' + esc(tag) + '</strong></p>'
+    : '<p class="dim">' + esc(t('gap.notag')) + '</p>');
   sec(5); sec(10); sec(11); sec(12); sec(6); sec(7);
   if (!secs.length) { box.innerHTML = ''; box.hidden = true; return; }
   var srcs = [];
@@ -9260,10 +9417,10 @@ function renderSeasonsGap(d) {
     if (e.source && srcs.indexOf(e.source) < 0) srcs.push(e.source);
   });
   box.innerHTML = '<div class="card setsec" id="gap-card">' +
-    '<button type="button" class="setsec-head" id="gap-toggle"><span>' + esc(d.state_name) + ' — Tags, Permission, Setbacks &amp; Licensing</span>' +
+    '<button type="button" class="setsec-head" id="gap-toggle"><span>' + esc(t('gap.cardtitle', { name: jurisName(code, d.state_name) })) + '</span>' +
     '<span class="setsec-chev">›</span></button>' +
     '<div class="setsec-body" hidden>' + secs.join('') +
-    '<p class="dim rules-src">Sources: ' + srcs.map(function (u) {
+    '<p class="dim rules-src">' + esc(t('rules.sources')) + srcs.map(function (u) {
       return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(gapSourceHost(u)) + '</a>';
     }).join(' · ') + '<br>' + esc(REMINDER_LINE) + '</p></div></div>';
   box.hidden = false;
@@ -9299,12 +9456,12 @@ function renderSeasonsDeadlines(d) {
   });
   var nwco = gapEntries(code, 8);
   if (nwco.length) {
-    h += '<p class="rules-sec">' + esc(GAP_CAT_LABELS[8]) + '</p><ul class="rules-list">' +
+    h += '<p class="rules-sec">' + esc(gapCatLabel(8)) + '</p><ul class="rules-list">' +
       nwco.map(function (e) { return '<li>' + esc(e.rule) + '</li>'; }).join('') + '</ul>';
   }
   if (!h) { box.innerHTML = ''; box.hidden = true; return; }
   box.innerHTML = '<div class="card setsec" id="deadlines-card">' +
-    '<button type="button" class="setsec-head" id="deadlines-toggle"><span>Deadlines &amp; Permits — ' + esc(d ? d.state_name : code) + '</span>' +
+    '<button type="button" class="setsec-head" id="deadlines-toggle"><span>' + esc(t('deadlines.title', { name: jurisName(code, d ? d.state_name : code) })) + '</span>' +
     '<span class="setsec-chev">›</span></button>' +
     '<div class="setsec-body" hidden>' + h +
     '<p class="dim rules-src">' + esc(REMINDER_LINE) + '</p></div></div>';
@@ -9374,7 +9531,7 @@ function tagEntryForSpecies(species) {
 }
 function isTagSpecies(species) { return !!tagEntryForSpecies(species); }
 function tagRuleText(entry) {
-  return entry ? entry.rule + (entry.deadline ? ' Deadline: ' + entry.deadline + '.' : '') : '';
+  return entry ? entry.rule + (entry.deadline ? t('tag.deadline', { d: entry.deadline }) : '') : '';
 }
 /* A catch "carries tag data" when any of the three fields is filled. */
 function logHasTagData(l, tagPhotos) {
@@ -9396,7 +9553,7 @@ function openTagEditor(logId) {
   if (!l) return;
   tagEditLogId = logId;
   tagEditPhoto = { existing: null, blob: null, removed: false };
-  $('tag-edit-line').innerHTML = '<strong>' + esc(l.species || 'Catch') + '</strong>' +
+  $('tag-edit-line').innerHTML = '<strong>' + esc(l.species ? dispSpeciesName(l.species) : t('tag.catch')) + '</strong>' +
     ' · ' + esc(fmtDate(l.date)) + (l.setName ? ' · ' + esc(l.setName) : '');
   $('tag-edit-rule').textContent = tagRuleText(tagEntryForSpecies(l.species));
   $('tag-number').value = l.tagNumber || '';
@@ -9427,7 +9584,7 @@ function renderTagEditPhoto() {
   if (rm) rm.hidden = !has;
   if (!tagEditPhoto) return;
   var img = document.createElement('img');
-  img.className = 'photo-thumb'; img.alt = 'Tag photo';
+  img.className = 'photo-thumb'; img.alt = t('tag.photoword');
   if (tagEditPhoto.blob) {
     img.src = URL.createObjectURL(tagEditPhoto.blob);
     img.onclick = function () { openFullPhoto(tagEditPhoto.blob); };
@@ -9492,17 +9649,26 @@ function deleteTagRecord() {
     });
 }
 
+function findLocSpecies(name) {
+  var d = stateData();
+  if (!d) return null;
+  for (var i = 0; i < d.species.length; i++) {
+    if (d.species[i].common_name === name) return locSpecies(d.species[i], i);
+  }
+  if (DOMESTIC_ANIMAL.common_name === name) return DOMESTIC_ANIMAL;
+  return null;
+}
 function showSpeciesDetail(name) {
-  var sp = findSpecies(name);
+  var sp = findLocSpecies(name); /* ca9: localized display copy */
   if (!sp) return;
   var info = speciesSeasonInfo(sp);
-  var d = stateData();
+  var d = locStateData();
   /* ho (2026-11-21, Q256, Tanner): the species header is one centered
      stack — silhouette on top, common name under it, scientific name
      under the name, status pill beneath — while the season cards below
      stay left-aligned reading text. (Titles and pills center; lists and
      reading text align left — the house rule with Q247/Q252.) */
-  var html = '<div class="sp-detail-head">' + speciesIcon(name, 'sp-icon-lg') + '<h3>' + esc(sp.common_name) + '</h3>';
+  var html = '<div class="sp-detail-head">' + speciesIcon(name, 'sp-icon-lg') + '<h3>' + esc(spName(sp)) + '</h3>';
   if (sp.scientific_name) html += '<p class="dim sp-sci">' + esc(sp.scientific_name) + '</p>';
   html += '<p><span class="badge ' + info.badgeClass + '">' + info.badge + '</span></p></div>';
   (sp.seasons || []).forEach(function (s) {
@@ -9514,17 +9680,17 @@ function showSpeciesDetail(name) {
     var ml = seasonMethodLand(s);
     if (ml) html += '<div class="sp-season-ml">' + esc(ml) + '</div>';
     html += '<div class="dim">';
-    if (s.continuous_open) html += 'Open continuously.';
+    if (s.continuous_open) html += esc(t('detail.continuous'));
     else if (s.open_date && s.close_date) html += esc(fmtDate(s.open_date)) + ' → ' + esc(fmtDate(s.close_date));
-    else html += 'Dates not listed.';
+    else html += esc(t('detail.nodates'));
     html += '</div>';
     var lt = limitText(s.bag_limits);
-    if (lt) html += '<div style="margin-top:6px"><strong>Limits:</strong> ' + esc(lt) + '</div>';
+    if (lt) html += '<div style="margin-top:6px"><strong>' + esc(t('detail.limits')) + '</strong> ' + esc(lt) + '</div>';
     if (s.notes) html += '<div class="dim" style="margin-top:6px">' + esc(s.notes) + '</div>';
     html += '</div>';
   });
   if ((sp.permit_requirements || []).length) {
-    html += '<p><strong>Permits:</strong> ' + esc(sp.permit_requirements.join('; ')) + '</p>';
+    html += '<p><strong>' + esc(t('detail.permits')) + '</strong> ' + esc(sp.permit_requirements.join('; ')) + '</p>';
   }
   if (sp.domestic) html += '<p class="dim">' + esc(domesticNotes()) + '</p>';
   else if (sp.notes) html += '<p class="dim">' + esc(sp.notes) + '</p>';
@@ -9612,13 +9778,13 @@ function tripRowHTML(tr) {
   if (tr.source === 'gps-track' || tr.source === 'drawn-route') {
     var det = tripDetail(tr);
     return '<div class="trip-block">' +
-      head + '<span class="dim">' + (tr.source === 'drawn-route' ? 'Drawn route' : 'GPS track') + '</span>' + chev +
+      head + '<span class="dim">' + esc(tr.source === 'drawn-route' ? t('trip.drawn') : t('trip.gps')) + '</span>' + chev +
       '<div class="trip-body">' +
       (det ? '<div class="dim" style="margin-bottom:8px">' + esc(det) + '</div>' : '') +
       '<div class="btn-row">' +
-      '<button type="button" class="btn-secondary" data-trip-show="' + esc(tr.id) + '">' + ((window.Tracking && Tracking.drawnTripId && Tracking.drawnTripId() === tr.id) ? 'Hide on map' : 'Show on map') + '</button>' +
-      (tr.track && tr.track.length > 1 ? '<button type="button" class="btn-secondary" data-trip-fix="' + esc(tr.id) + '">Fix route</button>' : '') +
-      '<button type="button" class="btn-ghost" data-trip-gdel="' + esc(tr.id) + '">Delete</button>' +
+      '<button type="button" class="btn-secondary" data-trip-show="' + esc(tr.id) + '">' + ((window.Tracking && Tracking.drawnTripId && Tracking.drawnTripId() === tr.id) ? t('trip.hide') : t('trip.show')) + '</button>' +
+      (tr.track && tr.track.length > 1 ? '<button type="button" class="btn-secondary" data-trip-fix="' + esc(tr.id) + '">' + esc(t('trip.fix')) + '</button>' : '') +
+      '<button type="button" class="btn-ghost" data-trip-gdel="' + esc(tr.id) + '">' + esc(t('common.delete')) + '</button>' +
       '</div>' +
       '</div>' +
       '</div>';
@@ -9629,7 +9795,7 @@ function tripRowHTML(tr) {
     (tr.notes ? '<div class="dim" style="margin-bottom:8px">' + esc(tr.notes) + '</div>' : '') +
     '<div class="lic-grid trip-photogrid" data-trip-thumbs="' + esc(tr.id) + '"></div>' +
     '<div class="btn-row" style="margin-top:8px">' +
-    '<button type="button" class="btn-secondary" data-trip-edit="' + esc(tr.id) + '">Edit trip</button>' +
+    '<button type="button" class="btn-secondary" data-trip-edit="' + esc(tr.id) + '">' + esc(t('tripform.edit')) + '</button>' +
     '</div>' +
     '</div>' +
     '</div>';
@@ -9650,11 +9816,11 @@ function fillTripThumbs(box) {
           item.className = 'lic-item';
           var img = document.createElement('img');
           img.src = photoURL(p);
-          img.alt = p.kind === 'map' ? 'Road directions screenshot' : (p.kind === 'note' ? 'Note photo' : 'Odometer photo');
+          img.alt = p.kind === 'map' ? t('trip.alt.map') : (p.kind === 'note' ? t('trip.alt.note') : t('trip.alt.odo'));
           /* dg: the trip box opens the edit form — photo taps must not bubble. */
           img.onclick = function (ev) { ev.stopPropagation(); openFullPhoto(p.blob); };
           var del = document.createElement('button');
-          del.type = 'button'; del.textContent = '\u00d7'; del.setAttribute('aria-label', 'Delete photo');
+          del.type = 'button'; del.textContent = '\u00d7'; del.setAttribute('aria-label', t('aria.deletephoto'));
           del.onclick = function (e) { e.stopPropagation(); deleteTripPhoto(p.id); };
           item.appendChild(img); item.appendChild(del);
           slot.appendChild(item);
@@ -9721,11 +9887,11 @@ function openDrawRoute(lineId) {
 }
 function openDrawnTripSave(lineId, res) {
   showModal(
-    '<h3>Save drawn route</h3>' +
+    '<h3>' + esc(t('modal.saveroute')) + '</h3>' +
     '<p class="dim" style="margin:0 0 6px">' + esc(fmtMiles(res.miles)) + ' drawn by hand on the map.</p>' +
     '<label class="field" for="m-draw-date">Date</label>' +
     '<input type="date" id="m-draw-date" value="' + esc(todayISO()) + '">' +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
     '<button class="btn-primary" id="m-ok" type="button">Save route</button></div>'
   );
   $('m-cancel').onclick = function () { closeModal(); };
@@ -9758,24 +9924,24 @@ function renderPaperworkMileage() {
   if (card) card.style.display = (on || hasTrips) ? '' : 'none';
   if (!on && !hasTrips) return;
   var lines = (Store.data.lines || []);
-  if (!lines.length) { box.innerHTML = '<p class="dim">No lines yet.</p>'; return; }
+  if (!lines.length) { box.innerHTML = '<p class="dim">' + esc(t('pm.nolines')) + '</p>'; return; }
   /* Tanner 2026-10-07 (df): the Mileage section follows the active line only —
      switch lines and it shows that line's trips. The all-lines export lives
      in Settings. */
   var ln = activeLine();
-  if (!ln) { box.innerHTML = '<p class="dim">No active line.</p>'; return; }
+  if (!ln) { box.innerHTML = '<p class="dim">' + esc(t('pm.noactive')) + '</p>'; return; }
   var trips = tripsForLine(ln.id);
-  var rows = trips.map(tripRowHTML).join('') || '<p class="dim">No trips logged yet.</p>';
+  var rows = trips.map(tripRowHTML).join('') || '<p class="dim">' + esc(t('pm.notrips')) + '</p>';
   /* Tanner 2026-10-07 (dg): like the other two sections — the add button is
      full-width below the last trip; the trip box itself is the edit target. */
   /* gb: with recording off, the two record buttons give way to one line
      saying so — past trips above stay listed and readable. */
   var actions = on
     ? '<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">' +
-      '<button type="button" class="btn-secondary" data-pm-logtrip="' + esc(ln.id) + '">\uFF0B Log Trip</button>' +
-      '<button type="button" class="btn-secondary" data-pm-track="' + esc(ln.id) + '"><span style="color:#e5484d">\u25CF</span> Track a route</button>' +
-      '<button type="button" class="btn-secondary" data-pm-draw="' + esc(ln.id) + '">Draw a route</button></div>'
-    : '<p class="dim" style="margin-top:10px">Mileage is off \u2014 these trips stay here to read. To record new trips, turn on Mileage log in Settings \u2192 Toggles \u2192 Feature Toggles.</p>';
+      '<button type="button" class="btn-secondary" data-pm-logtrip="' + esc(ln.id) + '">' + esc(t('pm.logtrip')) + '</button>' +
+      '<button type="button" class="btn-secondary" data-pm-track="' + esc(ln.id) + '"><span style="color:#e5484d">\u25CF</span>' + esc(t('pm.track')) + '</button>' +
+      '<button type="button" class="btn-secondary" data-pm-draw="' + esc(ln.id) + '">' + esc(t('pm.draw')) + '</button></div>'
+    : '<p class="dim" style="margin-top:10px">' + esc(t('pm.off')) + '</p>';
   box.innerHTML = '<div class="pm-line" data-pm-line-block="' + esc(ln.id) + '">' +
     '<div class="pm-line-head"><span><strong>' + esc(ln.name) + '</strong> ' +
     '<span class="dim">' + esc(fmtMiles(lineTripTotal(ln.id))) + '</span></span></div>' +
@@ -9786,8 +9952,8 @@ function renderPaperworkMileage() {
     return b ? b.getAttribute('data-pm-line-block') : null;
   }
   var trk = box.querySelectorAll('[data-pm-track]');
-  for (var t = 0; t < trk.length; t++) {
-    trk[t].onclick = function () {
+  for (var ti = 0; ti < trk.length; ti++) {
+    trk[ti].onclick = function () {
       if (Store.data.mileageOn === false) { toast('Route & mileage tracking is off — turn it on in Settings \u2192 Toggles \u2192 Feature Toggles.'); return; }
       switchTab('map');
       if (window.Tracking) Tracking.start();
@@ -10132,7 +10298,7 @@ function renderMyTags() {
     return !l.otherType && l.species && isTagSpecies(l.species);
   });
   if (!logs.length) {
-    box.innerHTML = '<p class="dim">No catches on this line need a tag yet. When you log a species your state tags — bobcat, otter, and the like — its tag record will live here.</p>';
+    box.innerHTML = '<p class="dim">' + esc(t('tags.empty.us')) + '</p>';
     return;
   }
   IDB.all('photos').then(function (all) {
@@ -10146,24 +10312,24 @@ function renderMyTags() {
       var p = tagPhotos[l.id];
       var has = logHasTagData(l, tagPhotos);
       var top = has
-        ? (l.tagNumber ? '<span class="tag-num">Tag № ' + esc(l.tagNumber) + '</span>' : '<span class="dim">Tag photo / date on file</span>')
-        : '<span class="dim">Awaiting tag</span>';
+        ? (l.tagNumber ? '<span class="tag-num">' + esc(t('tag.no')) + esc(l.tagNumber) + '</span>' : '<span class="dim">' + esc(t('tags.onfile')) + '</span>')
+        : '<span class="dim">' + esc(t('tags.awaiting')) + '</span>';
       var meta = esc(fmtDate(l.date)) + (l.setName ? ' · ' + esc(l.setName) : '') +
-        (l.tagDate ? ' · Tagged ' + esc(fmtDate(l.tagDate)) : '');
+        (l.tagDate ? t('tags.tagged') + esc(fmtDate(l.tagDate)) : '');
       var dl = '';
       if (!has) {
         var e = tagEntryForSpecies(l.species);
-        if (e) dl = '<div class="dim">' + (e.deadline ? '<strong>Deadline: ' + esc(e.deadline) + '</strong> — ' : '') + esc(e.rule) + '</div>';
+        if (e) dl = '<div class="dim">' + (e.deadline ? '<strong>' + esc(t('tags.deadline')) + esc(e.deadline) + '</strong> — ' : '') + esc(e.rule) + '</div>';
       }
       return '<div class="tag-row" data-tag-edit="' + l.id + '"><div class="tag-flex">' +
-        '<div class="tag-main"><div class="tag-top"><span class="tag-species">' + esc(l.species) + '</span>' + top + '</div>' +
+        '<div class="tag-main"><div class="tag-top"><span class="tag-species">' + esc(dispSpeciesName(l.species)) + '</span>' + top + '</div>' +
         '<div class="dim">' + meta + '</div>' + dl + '</div>' +
-        (p ? '<img class="tag-thumb" data-tag-photo="' + l.id + '" src="' + photoURL(p) + '" alt="Tag photo">' : '') +
+        (p ? '<img class="tag-thumb" data-tag-photo="' + l.id + '" src="' + photoURL(p) + '" alt="' + esc(t('tag.photoword')) + '">' : '') +
         '</div></div>';
     }
     var h = '';
-    if (filled.length) h += (waiting.length ? '<p class="rules-sec">On record</p>' : '') + filled.map(row).join('');
-    if (waiting.length) h += (filled.length ? '<p class="rules-sec">Waiting for a tag</p>' : '') + waiting.map(row).join('');
+    if (filled.length) h += (waiting.length ? '<p class="rules-sec">' + esc(t('tags.onrecord')) + '</p>' : '') + filled.map(row).join('');
+    if (waiting.length) h += (filled.length ? '<p class="rules-sec">' + esc(t('tags.waiting')) + '</p>' : '') + waiting.map(row).join('');
     box.innerHTML = h;
     box.onclick = function (e) {
       var th = e.target.closest ? e.target.closest('[data-tag-photo]') : null;
@@ -10175,7 +10341,7 @@ function renderMyTags() {
       var r = e.target.closest ? e.target.closest('[data-tag-edit]') : null;
       if (r) openTagEditor(r.getAttribute('data-tag-edit'));
     };
-  }).catch(function () { box.innerHTML = '<p class="dim">Could not load tag photos.</p>'; });
+  }).catch(function () { box.innerHTML = '<p class="dim">' + esc(t('tags.loaderr')) + '</p>'; });
 }
 
 function renderLicenses() {
@@ -10187,7 +10353,7 @@ function renderLicenses() {
     all.sort(function (a, b) { return b.createdAt - a.createdAt; });
     grid.innerHTML = '';
     if (!all.length) {
-      grid.innerHTML = '<p class="dim" style="grid-column:1/-1">No license photos yet. They stay on this phone only.</p>';
+      grid.innerHTML = '<p class="dim" style="grid-column:1/-1">' + esc(t('lic.empty.us')) + '</p>';
       return;
     }
     all.forEach(function (p) {
@@ -10199,7 +10365,7 @@ function renderLicenses() {
       img.alt = 'License photo';
       img.onclick = function () { openLicenseDetail(p); };
       var del = document.createElement('button');
-      del.type = 'button'; del.textContent = '×'; del.setAttribute('aria-label', 'Delete photo');
+      del.type = 'button'; del.textContent = '×'; del.setAttribute('aria-label', t('aria.deletephoto'));
       del.onclick = function (e) {
         e.stopPropagation();
         confirmModal('Delete this photo?', 'It will be removed from this phone.', 'Delete', function () {
@@ -10231,14 +10397,14 @@ function openLicenseDetail(p) {
   if (officialUrl) {
     /* Tanner 2026-10-01: title case on buttons and labels. */
     html += '<a class="btn-primary" style="display:block;text-align:center;margin-top:10px;text-decoration:none;border-radius:var(--radius)" href="' +
-      esc(officialUrl) + '" target="_blank" rel="noopener">' + 'Official ' + esc(d.state_name) + ' License Site ↗' + '</a>';
+      esc(officialUrl) + '" target="_blank" rel="noopener">' + esc(t('lic.official', { name: jurisName(activeStateCode(), d.state_name) })) + '</a>';
     if (d.license_note) {
       html += '<p class="dim" style="margin-top:8px">' + esc(d.license_note) + '</p>';
     }
   }
   html += '<div class="btn-row btn-compact" style="margin-top:10px">' +
-    '<button class="btn-secondary" id="m-ph-save" type="button">Save Photo</button>' +
-    '<button class="btn-secondary" id="m-close" type="button">Close</button></div>';
+    '<button class="btn-secondary" id="m-ph-save" type="button">' + esc(t('lic.savephoto')) + '</button>' +
+    '<button class="btn-secondary" id="m-close" type="button">' + esc(t('common.close')) + '</button></div>';
   showModal(html);
   wirePhotoZoom($('modal-card')); /* fy: the license photo zooms like every other photo */
   $('m-close').onclick = closeModal;
@@ -10309,12 +10475,14 @@ function loPhotoURL(p) {
 function showModal2(html) {
   $('modal2-card').innerHTML = html;
   $('modal2').classList.add('show');
+  $('modal2-card').scrollTop = 0; /* 2026-12-01: same open-at-the-top rule as showModal */
 }
 function closeModal2() { $('modal2').classList.remove('show'); }
 function confirmModal2(title, body, okLabel, onOk) {
+  title = tEn(title); body = tEn(body); okLabel = tEn(okLabel); /* ca9 */
   showModal2(
     '<h3>' + esc(title) + '</h3><p>' + body + '</p>' +
-    '<div class="btn-row"><button class="btn-secondary" id="m2-cancel" type="button">Cancel</button>' +
+    '<div class="btn-row"><button class="btn-secondary" id="m2-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
     '<button class="btn-danger" id="m2-ok" type="button">' + esc(okLabel) + '</button></div>'
   );
   $('m2-cancel').onclick = closeModal2;
@@ -10332,9 +10500,9 @@ function openPhotoViewerLayer2(p, title, urlFor, onDelete) {
   var src = urlFor(p);
   showModal2('<h3>' + esc(title) + '</h3>' +
     (src ? '<img src="' + src + '" style="width:100%;border-radius:8px" alt="' + esc(title) + '">' : '<p class="dim">Photo would not load.</p>') +
-    '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m2-ph-del" type="button">Delete</button>' +
-    '<button class="btn-secondary" id="m2-ph-save" type="button">Save Photo</button>' +
-    '<button class="btn-secondary" id="m2-close" type="button">Close</button></div>');
+    '<div class="btn-row" style="margin-top:10px"><button class="btn-danger" id="m2-ph-del" type="button">' + esc(t('common.delete')) + '</button>' +
+    '<button class="btn-secondary" id="m2-ph-save" type="button">' + esc(t('lic.savephoto')) + '</button>' +
+    '<button class="btn-secondary" id="m2-close" type="button">' + esc(t('common.close')) + '</button></div>');
   wirePhotoZoom($('modal2-card')); /* Q241: pinch-to-zoom */
   $('m2-close').onclick = closeModal2;
   $('m2-ph-save').onclick = function () { if (p && p.blob) sharePhotoFile(p.blob, 'opossum-foot-photo'); };
@@ -10388,7 +10556,7 @@ function renderLandowners() {
     list.innerHTML = '';
     if (!all.length) {
       list.innerHTML = '<p class="dim" style="margin:8px 0">' +
-        (q ? 'No landowners match that search.' : 'No landowners yet. Add the folks whose ground you trap.') + '</p>';
+        esc(q ? t('lo.nomatch') : t('lo.empty')) + '</p>';
       holdListHeight(list, !!q);
       return;
     }
@@ -10401,7 +10569,7 @@ function landownerCard(lo, photos) {
   card.className = 'card';
   var slips = photos.filter(function (p) { return p.kind === 'slip'; });
   var bounds = photos.filter(function (p) { return p.kind === 'boundary'; });
-  var html = '<h3 style="text-align:left;cursor:pointer" data-lo-name title="Tap to edit">' + esc(lo.name) + '</h3>';
+  var html = '<h3 style="text-align:left;cursor:pointer" data-lo-name title="' + esc(t('lo.tapedit')) + '">' + esc(lo.name) + '</h3>';
   html += landownerPhoneHtml(lo);
   if (lo.notes) html += '<p class="dim lo-notes-box" style="margin:4px 0">' + esc(lo.notes) + '</p>';
   /* Q158 (2026-10-06): Tanner — slip and boundary photos viewable right on
@@ -10414,14 +10582,14 @@ function landownerCard(lo, photos) {
   if (viewable.length) {
     html += '<div class="lic-grid" data-lo-photos></div>';
   } else if (lo.boundaryNote) {
-    html += '<p class="dim" style="margin:4px 0">boundary on file</p>';
+    html += '<p class="dim" style="margin:4px 0">' + esc(t('lo.boundaryonfile')) + '</p>';
   }
   card.innerHTML = html;
   card.querySelector('[data-lo-name]').onclick = function () { openLandownerForm(lo.id); };
   var grid = card.querySelector('[data-lo-photos]');
   if (grid) {
     viewable.forEach(function (p) {
-      var title = p.kind === 'slip' ? 'Permission slip' : 'Boundary map';
+      var title = p.kind === 'slip' ? t('lo.slip') : t('lo.boundarymap');
       var item = document.createElement('div');
       item.className = 'lic-item';
       var img = document.createElement('img');
@@ -10431,7 +10599,7 @@ function landownerCard(lo, photos) {
       /* Tanner 2026-10-07: X on every photo on this tab — deletes just it. */
       (function (photo) {
         var del = document.createElement('button');
-        del.type = 'button'; del.textContent = '\u00d7'; del.setAttribute('aria-label', 'Delete photo');
+        del.type = 'button'; del.textContent = '\u00d7'; del.setAttribute('aria-label', t('aria.deletephoto'));
         del.onclick = function (e) {
           e.stopPropagation();
           confirmModal('Delete this photo?', 'It will be removed from this phone.', 'Delete', function () {
@@ -10454,9 +10622,9 @@ function landownerCard(lo, photos) {
 function openLoPhotoCardViewer(p, title) {
   var src = loPhotoURL(p);
   showModal('<h3>' + esc(title) + '</h3>' +
-    (src ? '<img src="' + src + '" style="width:100%;border-radius:8px" alt="' + esc(title) + '">' : '<p class="dim">Photo would not load.</p>') +
-    '<div class="btn-row" style="margin-top:10px"><button class="btn-secondary" id="m-ph-save" type="button">Save Photo</button>' +
-    '<button class="btn-secondary" id="m-close" type="button">Close</button></div>');
+    (src ? '<img src="' + src + '" style="width:100%;border-radius:8px" alt="' + esc(title) + '">' : '<p class="dim">' + esc(t('lo.photofail')) + '</p>') +
+    '<div class="btn-row" style="margin-top:10px"><button class="btn-secondary" id="m-ph-save" type="button">' + esc(t('lic.savephoto')) + '</button>' +
+    '<button class="btn-secondary" id="m-close" type="button">' + esc(t('common.close')) + '</button></div>');
   $('m-close').onclick = closeModal;
   $('m-ph-save').onclick = function () { if (p && p.blob) sharePhotoFile(p.blob, 'opossum-foot-photo'); };
 }
@@ -10477,28 +10645,28 @@ function openLandownerForm(id) {
      card's fold. */
   showDockedModal(
     '<div class="modal-scroll">' +
-    '<h3>' + (isNew ? 'Add Landowner' : 'Edit Landowner') + '</h3>' +
-    '<label class="field" for="lo-name">Name <span class="req">*</span></label>' +
-    '<input id="lo-name" type="text" value="' + esc(lo.name) + '" placeholder="Who owns the ground">' +
-    '<label class="field" for="lo-phones">Phone numbers</label>' +
-    '<input id="lo-phones" type="tel" inputmode="numeric" value="' + esc(lo.phones) + '" placeholder="Digits only — separate multiple with commas">' +
-    '<label class="field" for="lo-notes">Notes</label>' +
-    '<textarea id="lo-notes" rows="3" placeholder="Gate code, where to park, areas to stay out of, who to call first…">' + esc(lo.notes) + '</textarea>' +
-    '<label class="field" for="lo-boundary-note">Boundary — written note</label>' +
-    '<textarea id="lo-boundary-note" rows="2" placeholder="North of the creek to the east fence…">' + esc(lo.boundaryNote) + '</textarea>' +
-    '<p class="dim" style="margin:8px 0 4px">…or upload a map photo:</p>' +
-    '<button class="btn-secondary" id="lo-boundary-btn" type="button">Upload boundary map</button>' +
+    '<h3>' + esc(isNew ? t('lo.add') : t('lo.edit')) + '</h3>' +
+    '<label class="field" for="lo-name">' + esc(t('lo.name')) + ' <span class="req">*</span></label>' +
+    '<input id="lo-name" type="text" value="' + esc(lo.name) + '" placeholder="' + esc(t('lo.name.ph')) + '">' +
+    '<label class="field" for="lo-phones">' + esc(t('lo.phones')) + '</label>' +
+    '<input id="lo-phones" type="tel" inputmode="numeric" value="' + esc(lo.phones) + '" placeholder="' + esc(t('lo.phones.ph')) + '">' +
+    '<label class="field" for="lo-notes">' + esc(t('lo.notes')) + '</label>' +
+    '<textarea id="lo-notes" rows="3" placeholder="' + esc(t('lo.notes.ph')) + '">' + esc(lo.notes) + '</textarea>' +
+    '<label class="field" for="lo-boundary-note">' + esc(t('lo.boundary')) + '</label>' +
+    '<textarea id="lo-boundary-note" rows="2" placeholder="' + esc(t('lo.boundary.ph')) + '">' + esc(lo.boundaryNote) + '</textarea>' +
+    '<p class="dim" style="margin:8px 0 4px">' + esc(t('lo.orupload')) + '</p>' +
+    '<button class="btn-secondary" id="lo-boundary-btn" type="button">' + esc(t('lo.uploadmap')) + '</button>' +
     '<div class="lic-grid" id="lo-boundary-grid"></div>' +
-    '<label class="field">Permission slips</label>' +
-    '<button class="btn-secondary" id="lo-slip-btn" type="button">+ Add permission slip photo</button>' +
+    '<label class="field">' + esc(t('lo.slips')) + '</label>' +
+    '<button class="btn-secondary" id="lo-slip-btn" type="button">' + esc(t('lo.addslip')) + '</button>' +
     '<div class="lic-grid" id="lo-slip-grid"></div>' +
     '</div>' +
     '<div class="modal-actions">' +
-    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="lo-save" type="button">Save landowner</button></div>' +
+    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="lo-save" type="button">' + esc(t('lo.save')) + '</button></div>' +
     /* Tanner 2026-10-07 (db): card buttons are gone — deleting a landowner
        happens here in the Edit screen. New landowners have nothing to delete. */
-    (isNew ? '' : '<button class="btn-danger" id="lo-del" type="button" style="margin-top:10px;width:100%">Delete landowner</button>') +
+    (isNew ? '' : '<button class="btn-danger" id="lo-del" type="button" style="margin-top:10px;width:100%">' + esc(t('lo.delete')) + '</button>') +
     '</div>'
   );
   $('m-cancel').onclick = closeModal;
@@ -10531,7 +10699,7 @@ function loPhotoThumb(p, kind, onDel) {
   var title = kind === 'slip' ? 'Permission slip' : 'Boundary map';
   img.onclick = function () { openLoPhotoViewer(p, title, onDel); };
   var del = document.createElement('button');
-  del.type = 'button'; del.textContent = '×'; del.setAttribute('aria-label', 'Delete photo');
+  del.type = 'button'; del.textContent = '×'; del.setAttribute('aria-label', t('aria.deletephoto'));
   del.onclick = function (e) {
     e.stopPropagation();
     confirmModal2('Delete this photo?', 'It will be gone forever.', 'Delete', onDel);
@@ -11373,11 +11541,11 @@ function importLineTransfer(data) {
   var srcName = String(data.line.name || 'Shared line').trim() || 'Shared line';
   var nS = data.sets.length, nL = data.logs.length;
   showModal2(
-    '<h3>Add this line?</h3>' +
+    '<h3>' + esc(t('modal.addline')) + '</h3>' +
     '<p><strong>' + esc(srcName) + '</strong> — ' + nS + ' set' + (nS === 1 ? '' : 's') + ', ' + nL + ' log' + (nL === 1 ? '' : 's') + '.</p>' +
     '<p>It lands as a new line of your own, beside your lines. Nothing of yours is changed, and nothing merges into it. Photos do not ride along in a line share.</p>' +
-    '<div class="btn-row"><button class="btn-secondary" id="m2-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m2-ok" type="button">+ Add line</button></div>'
+    '<div class="btn-row"><button class="btn-secondary" id="m2-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m2-ok" type="button">Add line</button></div>'
   );
   $('m2-cancel').onclick = closeModal2;
   $('m2-ok').onclick = function () { closeModal2(); applyLineTransfer(data, srcName); };
@@ -11765,11 +11933,11 @@ function importPhotoPack(data) {
   data.photos.forEach(function (p) { if (p && setNames[normNameKey(p.setName)]) can++; });
   var cant = data.photos.length - can;
   showModal2(
-    '<h3>Add these photos?</h3>' +
+    '<h3>' + esc(t('modal.addphotos')) + '</h3>' +
     '<p><strong>' + data.photos.length + ' photo' + (data.photos.length === 1 ? '' : 's') + '</strong> for <strong>' + esc(ln.name) + '</strong> — each one re-attaches to the set with the same name.' +
     (cant ? ' ' + cant + ' of them name a set that is not on that line and will be skipped.' : '') + '</p>' +
-    '<div class="btn-row"><button class="btn-secondary" id="m2-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m2-ok" type="button">+ Add photos</button></div>'
+    '<div class="btn-row"><button class="btn-secondary" id="m2-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m2-ok" type="button">Add photos</button></div>'
   );
   $('m2-cancel').onclick = closeModal2;
   $('m2-ok').onclick = function () { closeModal2(); applyPhotoPack(data, ln); };
@@ -12342,11 +12510,11 @@ function importPinsFile(file) {
    duplicate check as a file import. */
 function importPinFromLink() {
   showModal(
-    '<h3>Paste a Maps link</h3>' +
-    '<p>In Google Maps, open the place or dropped pin, tap <strong>Share</strong>, copy the link, and paste it here.</p>' +
+    '<h3>' + esc(t('pin.title')) + '</h3>' +
+    '<p>' + t('pin.how') + '</p>' +
     '<input type="text" id="m-pinlink" placeholder="https://maps.app.goo.gl/…" autocomplete="off" style="width:100%;margin:8px 0">' +
-    '<div class="btn-row"><button class="btn-secondary" id="m-pinlink-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-pinlink-go" type="button">+ Add pin</button></div>'
+    '<div class="btn-row"><button class="btn-secondary" id="m-pinlink-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m-pinlink-go" type="button">' + esc(t('pin.add')) + '</button></div>'
   );
   var inp = $('m-pinlink');
   $('m-pinlink-cancel').onclick = closeModal;
@@ -12428,7 +12596,7 @@ function askPinDuplicateRun(matches, cb) {
     ? '<p>&ldquo;' + esc(matches[0].pinName || 'Unnamed pin') + '&rdquo; lands on top of your existing set &ldquo;' + esc(matches[0].targetName || 'Unnamed set') + '&rdquo;.</p>'
     : '<p>' + n + ' pins in this import land on top of sets already on this line. Pick once &mdash; your answer covers every spot-match in this import.</p>';
   showModal(
-    '<h3>Pin already here?</h3>' +
+    '<h3>' + esc(t('modal.pinhere')) + '</h3>' +
     body +
     '<div class="btn-row">' +
     '<button class="btn-secondary" id="m-pin-skip" type="button">' + (n === 1 ? 'Skip' : 'Skip all') + '</button>' +
@@ -12670,16 +12838,17 @@ function purgeMatchList() {
 }
 function purgeCountText() {
   var n = purgeMatchList().length;
-  return n ? n + ' catch record' + (n === 1 ? '' : 's') + ' match' + (n === 1 ? 'es' : '') + '.' : 'No catch records match.';
+  if (!n) return t('purge.match.0');
+  return t(n === 1 ? 'purge.match.1' : 'purge.match.n').replace('{n}', n);
 }
 function refreshPurge() {
   var sel = $('purge-line');
   if (!sel) return;
   var cur = sel.value;
-  sel.innerHTML = '<option value="">All lines</option>';
+  sel.innerHTML = '<option value="">' + esc(t('export.alllines')) + '</option>';
   (Store.data.lines || []).forEach(function (ln) {
     var n = (Store.data.sets || []).filter(function (s) { return s.lineId === ln.id; }).length;
-    sel.innerHTML += '<option value="' + esc(ln.id) + '">' + esc(ln.name) + ' (' + n + ' sets)</option>';
+    sel.innerHTML += '<option value="' + esc(ln.id) + '">' + esc(ln.name) + ' (' + n + ' ' + t('common.sets') + ')</option>';
   });
   if (cur) sel.value = cur;
   $('purge-count').textContent = purgeCountText();
@@ -12714,10 +12883,10 @@ function mathGate(onPass) {
     ans = String(a * b); qtext = a + ' × ' + b;
   }
   showModal(
-    '<h3>Quick check</h3>' +
+    '<h3>' + esc(t('modal.quickcheck')) + '</h3>' +
     '<p>Before anything destructive: what is <strong>' + qtext + '</strong>?</p>' +
     '<input type="text" id="m-math" inputmode="numeric" autocomplete="off" style="width:100%;margin:8px 0" placeholder="Your answer">' +
-    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
+    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
     '<button class="btn-danger" id="m-math-go" type="button" disabled>Continue</button></div>'
   );
   var minp = $('m-math'), mgo = $('m-math-go');
@@ -12776,16 +12945,65 @@ function switchTab(name) {
   /* Q100 (2026-10-01): Tanner — every tab opens at the top too. */
   var psc = $('pane-' + name).querySelector('.scroll');
   if (psc) psc.scrollTop = 0;
-  if (name === 'map') { initMap(); consumePendingMapJump(); updateWeatherChip(); refreshMarkers(); } /* Q17: marker wind refresh on open; Item 7: a pending state/ZIP jump fires on this opening */
+  if (name === 'map') { initMap(); updateWeatherChip(); refreshMarkers(); updateSunLine(); } /* Q17: marker wind refresh on open */
   if (name === 'history') renderHistory();
   if (name === 'settings') { renderExportDimChips(); renderExportFilterBar(); renderSettingsHome(); refreshPurge(); } /* Q53: home status */
   if (name === 'reports') { renderExportDimChips(); renderExportFilterBar(); } /* Q231: the filters live on the Reports tab now — draw them when it opens, not only after a Settings visit */
   if (name === 'scorecard') renderScorecardTab();
   if (name === 'totals') renderTotals();
   if (name === 'seasons') renderSeasons($('seasons-search').value);
-  if (name === 'licenses') { renderLicenses(); renderLandowners(); renderPaperworkMileage(); renderMyTags(); renderTrapTagSection(); }
+  if (name === 'licenses') { renderLicenses(); renderLandowners(); renderPaperworkMileage(); renderMyTags(); }
   if (name === 'lines') renderLines();
   try { sweepClearInputs($('pane-' + name)); } catch (e) {} /* ij (Q304): pane boxes carry the same clear × */
+  /* (store build: the fj reportViewport diagnostic was removed by Item 8;
+     the beta's call here is deliberately not carried.) */
+}
+
+/* ca9: switch the app's language and re-render the current screen in place.
+   Static chrome goes through applyStaticI18n; dynamic panes re-render from
+   their own renderers. The active tab, the line, and all data are untouched;
+   pane scroll is preserved by hand because a few renderers rebuild lists. */
+function applyLanguage(lang, asDefault) {
+  if (I18N_LANGS.indexOf(lang) < 0) return;
+  var activePane = document.querySelector('.pane.active');
+  var scroller = activePane ? activePane.querySelector('.scroll') : null;
+  var st = scroller ? scroller.scrollTop : 0;
+  setAppLang(lang);
+  Store.data.lang = lang;
+  /* asDefault: the Quebec-onboarding default applies French WITHOUT
+     marking it an explicit choice, so the default can still re-resolve. */
+  if (!asDefault) Store.data.langSet = true;
+  Store.save();
+  REMINDER_LINE = t('reminder.line');
+  var langSel = $('settings-lang');
+  if (langSel) langSel.value = lang;
+  var ub = $('update-banner');
+  if (ub) { var ubs = ub.querySelector('span'); if (ubs) ubs.textContent = t('update.ready'); var ubb = $('update-reload'); if (ubb) ubb.textContent = t('update.reload'); }
+  /* Store build: the About unlock block (and an open unlock sheet) is
+     purchase.js's own surface — re-render it in the new language.
+     (D15 port, 2026-12-12: this call came with the translated copy.) */
+  if (typeof Unlock !== 'undefined' && Unlock.renderStatus) Unlock.renderStatus();
+  applyStaticI18n();
+  buildStateSelect($('settings-state'), activeStateCode());
+  var ob = $('onboard-state');
+  if (ob) buildStateSelect(ob, ob.value || activeStateCode());
+  renderLineBar();
+  renderLines();
+  renderHistory();
+  renderTotals();
+  renderSeasons($('seasons-search') ? $('seasons-search').value : '');
+  renderLicenses();
+  renderLandowners();
+  renderPaperworkMileage();
+  renderMyTags();
+  renderScorecardTab();
+  renderSettingsHome();
+  renderExportDimChips();
+  renderExportFilterBar();
+  var gs = $('sheet-guide');
+  if (gs && gs.classList.contains('open') && window.__refillGuideSheet) window.__refillGuideSheet();
+  if (countyBannerAt) reverseGeocode(countyBannerAt.lat, countyBannerAt.lng).then(setCountyBanner);
+  if (scroller) scroller.scrollTop = st;
 }
 
 /* ================= 13b. TRAP LINES UI =================
@@ -12858,11 +13076,10 @@ function renderLines() {
     return '<div class="line-row' + (ln.id === lid ? ' active' : '') + '" data-line="' + esc(ln.id) + '">' +
       '<button type="button" class="line-main" data-act="switch">' +
       '<span class="line-name">' + esc(ln.name) + '</span>' +
-      '<span class="dim">' + esc(st ? st.name : 'No state set') + ' · ' + nSets + ' set' + (nSets === 1 ? '' : 's') +
-      ' · ' + nLogs + ' catch' + (nLogs === 1 ? '' : 'es') + '</span>' +
-      (ln.id === lid ? '<span class="badge alive">Active</span>' : '') +
+      '<span class="dim">' + esc(st ? jurisName(ln.state, st.name) : t('lines.nostate')) + ' · ' + esc(t('lines.count', { n: nSets, sets: t(nSets === 1 ? 'common.set' : 'common.sets'), c: nLogs, catches: t(nLogs === 1 ? 'hist.catch' : 'hist.catches') })) + '</span>' +
+      (ln.id === lid ? '<span class="badge alive">' + esc(t('lines.active')) + '</span>' : '') +
       '</button>' +
-      '<button type="button" class="btn-small btn-secondary line-edit" data-act="edit">Edit</button>' +
+      '<button type="button" class="btn-small btn-secondary line-edit" data-act="edit">' + esc(t('lines.edit')) + '</button>' +
       '</div>';
   }).join('');
   var rows = box.querySelectorAll('.line-row');
@@ -12874,24 +13091,39 @@ function renderLines() {
     })(rows[i]);
   }
 }
+/* 2026-12-12 (Tanner): the Add-line box is the choice only — Cancel / Clone /
+   Add. The name + state form lives in showNewLineForm, reached only by Add,
+   so the Q12 suggestion sheet no longer springs up before a choice is made,
+   and a name typed for a new line is never discarded by picking Clone.
+   Ported from beta build ja. */
 function showAddLineModal() {
   if (typeof Unlock !== 'undefined' && !Unlock.gateNewLine()) return;
   showModal(
-    '<h3>New Trap Line</h3>' +
-    '<label class="field" for="m-line-name">Line name</label>' +
+    '<h3>' + esc(t('lines.new')) + '</h3>' +
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-secondary" id="m-clone" type="button">' + esc(t('lines.clone.btn')) + '</button>' +
+    '<button class="btn-primary" id="m-add" type="button">' + esc(t('lines.add')) + '</button></div>'
+  );
+  $('m-cancel').onclick = closeModal;
+  $('m-clone').onclick = function () { showClonePicker(); };
+  $('m-add').onclick = function () { showNewLineForm(); };
+}
+/* The new-line form proper: name (Q12 suggestions) + state, Back to the choice. */
+function showNewLineForm() {
+  showModal(
+    '<h3>' + esc(t('lines.new')) + '</h3>' +
+    '<label class="field" for="m-line-name">' + esc(t('lines.name')) + '</label>' +
     '<input type="text" id="m-line-name" maxlength="40" placeholder="e.g. River bottoms">' +
     '<div class="suggest" id="m-line-name-suggest"></div>' +
-    '<label class="field" for="m-line-state" style="margin-top:10px">Trapping state</label>' +
+    '<label class="field" for="m-line-state" style="margin-top:10px">' + esc(t('lines.state.us')) + '</label>' +
     '<select id="m-line-state"></select>' +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-secondary" id="m-clone" type="button">Clone line</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">+ Add line</button></div>'
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-back" type="button">' + esc(t('common.back')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(t('lines.add')) + '</button></div>'
   );
   buildStateSelect($('m-line-state'), activeStateCode());
   /* Q12: line names learn from use */
   attachSuggest('m-line-name', 'm-line-name-suggest', 'linename');
-  $('m-cancel').onclick = closeModal;
-  $('m-clone').onclick = function () { showClonePicker(); };
+  $('m-back').onclick = function () { showAddLineModal(); };
   $('m-ok').onclick = function () {
     var name = $('m-line-name').value.trim();
     if (!name) { toast('Give the line a name.'); return; }
@@ -12916,14 +13148,14 @@ function showClonePicker() {
     var st = stateEntry(ln.state);
     return '<div class="line-row"><button type="button" class="line-main" data-id="' + esc(ln.id) + '">' +
       '<span class="line-name">' + esc(ln.name) + '</span>' +
-      '<span class="dim">' + esc(st ? st.name : 'No state set') + ' \u00B7 ' + nSets + ' set' + (nSets === 1 ? '' : 's') + '</span>' +
+      '<span class="dim">' + esc(st ? jurisName(ln.state, st.name) : t('lines.nostate')) + ' \u00B7 ' + nSets + ' ' + t(nSets === 1 ? 'common.set' : 'common.sets') + '</span>' +
       '</button></div>';
   }).join('');
   showModal(
-    '<h3>Clone a line</h3>' +
-    '<p>Pick the line to copy. Its set locations and trap setups carry over \u2014 no catches, no check history.</p>' +
+    '<h3>' + esc(t('lines.clone.title')) + '</h3>' +
+    '<p>' + esc(t('lines.clone.text')) + '</p>' +
     rows +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-back" type="button">Back</button></div>'
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-back" type="button">' + esc(t('common.back')) + '</button></div>'
   );
   $('m-back').onclick = function () { showAddLineModal(); };
   var btns = document.querySelectorAll('#modal-card .line-main[data-id]');
@@ -12937,15 +13169,15 @@ function showLineEditModal(id) {
   var ln = lineById(Store.data, id);
   if (!ln) return;
   showModal(
-    '<h3>Edit Trap Line</h3>' +
-    '<label class="field" for="m-line-name">Line name</label>' +
+    '<h3>' + esc(t('lines.edit.title')) + '</h3>' +
+    '<label class="field" for="m-line-name">' + esc(t('lines.name')) + '</label>' +
     '<input type="text" id="m-line-name" maxlength="40" value="' + esc(ln.name) + '">' +
     '<div class="suggest" id="m-line-name-suggest"></div>' +
-    '<label class="field" for="m-line-state" style="margin-top:10px">Trapping state</label>' +
+    '<label class="field" for="m-line-state" style="margin-top:10px">' + esc(t('lines.state.us')) + '</label>' +
     '<select id="m-line-state"></select>' +
-    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-secondary" id="m-del" type="button">Delete</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">Save</button></div>'
+    '<div class="btn-row" style="margin-top:14px"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-secondary" id="m-del" type="button">' + esc(t('common.delete')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(t('common.save')) + '</button></div>'
   );
   buildStateSelect($('m-line-state'), ln.state);
   /* Q12: line names learn from use */
@@ -13069,19 +13301,19 @@ function cloneLine(id) {
   /* Q83: the confirm doubles as the rename box — prefilled "<name> (copy)",
      editable — and spells out what crosses over and what stays behind. */
   showModal(
-    '<h3>Clone \u201C' + esc(src.name) + '\u201D?</h3>' +
+    '<h3>' + esc(t('modal.clone', { name: src.name })) + '</h3>' +
     '<label class="field" for="m-clone-name">Line name</label>' +
     '<input type="text" id="m-clone-name" maxlength="40" value="' + esc(src.name + ' (copy)') + '">' +
     '<p style="margin-top:10px">The new line gets this line\u2019s set locations and trap setups' +
     (nSets ? ' (' + nSets + ' set' + (nSets === 1 ? '' : 's') + ')' : '') +
     ' \u2014 no catches, no check history, no set photos, and no bait or lure (that changes day to day). ' +
-    'Sets come back active with a fresh check clock.</p>' +
+    'Each set keeps its status from this line \u2014 pulled stays pulled, missing stays missing \u2014 with a fresh check clock.</p>' +
     (nLo ? '<label class="checkline" style="margin-top:12px"><input type="checkbox" id="m-clone-lo" checked>' +
       '<span>Also copy the landowner notebook \u2014 ' + nLo + ' landowner' + (nLo === 1 ? '' : 's') +
       ': names, phone numbers, notes, boundaries, and permission-slip and boundary photos.</span></label>' +
       '<p class="dim" style="margin-top:6px">Copies as last season\u2019s notes \u2014 re-confirm permission for the new season.</p>' : '') +
-    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">Clone line</button></div>'
+    '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">' + esc(t('common.cancel')) + '</button>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(tEn('Clone line')) + '</button></div>'
   );
   setTimeout(function () { var el = $('m-clone-name'); if (el) el.focus(); }, 60);
   $('m-cancel').onclick = closeModal;
@@ -13111,8 +13343,13 @@ function cloneLine(id) {
           trapMods: Array.isArray(s.trapMods) ? s.trapMods.slice() : [],
           notes: s.notes || '',
           bait: [], lure: [], urine: [], visual: [], audio: [], other: [],
-          status: 'active', dateSet: todayISO(),
-          missingReason: null, missingDetail: null,
+          /* 2026-12-12 (Tanner): a clone keeps each set's source status —
+             pulled stays pulled, missing stays missing. normStatus('') → active
+             for legacy sets that never recorded one. Ported from beta build iz. */
+          status: normStatus(s.status), dateSet: todayISO(),
+          datePulled: normStatus(s.status) === 'pulled' ? todayISO() : null,
+          missingReason: normStatus(s.status) === 'missing' ? (s.missingReason || null) : null,
+          missingDetail: normStatus(s.status) === 'missing' ? (s.missingDetail || null) : null,
           createdAt: Date.now(), lastActivity: Date.now() /* Q68: fresh check clock */
         };
         d.sets.push(c);
@@ -13163,8 +13400,8 @@ function cloneLine(id) {
 
 /* ================= 14. ONBOARDING ================= */
 function buildStateSelect(sel, current) {
-  sel.innerHTML = '<option value="">— Choose a state —</option>' + STATES.map(function (s) {
-    return '<option value="' + s.code + '"' + (s.code === current ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+  sel.innerHTML = '<option value="">' + esc(t('state.choose.us')) + '</option>' + STATES.map(function (s) {
+    return '<option value="' + s.code + '"' + (s.code === current ? ' selected' : '') + '>' + esc(jurisName(s.code, s.name)) + '</option>';
   }).join('');
 }
 
@@ -13225,11 +13462,11 @@ function refreshNotesBox(secId, notesId, memosId, photosId) {
    "Voice memos" label over nothing. When all three are empty the section
    header stays and the opened body carries one quiet line instead. */
 function refreshDetailNotes(hasNotes, hasMemos, hasPhotos) {
-  var t = function (id, show) { var el = $(id); if (el) el.hidden = !show; };
-  t('sd-notes-head', hasNotes); t('sd-notes', hasNotes);
-  t('sd-memos-label', hasMemos); t('sd-memos', hasMemos);
-  t('sd-photos-label', hasPhotos); t('sd-photos', hasPhotos);
-  t('sd-notes-empty', !(hasNotes || hasMemos || hasPhotos));
+  var tog = function (id, show) { var el = $(id); if (el) el.hidden = !show; };
+  tog('sd-notes-head', hasNotes); tog('sd-notes', hasNotes);
+  tog('sd-memos-label', hasMemos); tog('sd-memos', hasMemos);
+  tog('sd-photos-label', hasPhotos); tog('sd-photos', hasPhotos);
+  tog('sd-notes-empty', !(hasNotes || hasMemos || hasPhotos));
 }
 
 function enterMain() {
@@ -13254,6 +13491,16 @@ function enterMain() {
     Store.save(); refreshMarkers();
     toast(this.checked ? 'Wind arrows are on.' : 'Wind arrows are off.');
   };
+  /* iv: sunrise & sunset toggle — app-wide, default on. */
+  var sunBox = $('settings-sun');
+  if (sunBox) {
+    sunBox.checked = Store.data.sunOn !== false;
+    sunBox.onchange = function () {
+      Store.data.sunOn = this.checked;
+      Store.save(); applyFeatureToggles();
+      toast(this.checked ? 'Sunrise & sunset are on.' : 'Sunrise & sunset are off.');
+    };
+  }
   /* My Trap Tag lives in Paperwork as a list of saved tags with a
      landowner-style editor (see the My Trap Tag module at
      renderTrapTagSection / openTrapTagForm); the old single field's
@@ -13291,6 +13538,12 @@ function enterMain() {
       Store.save(); applyFeatureToggles(); renderLines();
       toast(this.checked ? 'Mileage tracking is on.' : 'Mileage tracking is off.');
     };
+  }
+  /* ca9: language picker — the app follows the reader. */
+  var langSel = $('settings-lang');
+  if (langSel) {
+    langSel.value = Store.data.lang || appLang();
+    langSel.onchange = function () { applyLanguage(this.value); };
   }
   /* gw: tag records toggle — off hides the catch-sheet Tag section and
      My Tags everywhere; stored records are never deleted. Default on. */
@@ -13398,7 +13651,7 @@ function buildGuideTOC() {
   if (!body) return;
   var heads = body.querySelectorAll('h3');
   if (!heads.length) return;
-  var toc = '<div class="guide-toc"><p class="guide-toc-title">In this guide</p>';
+  var toc = '<div class="guide-toc"><p class="guide-toc-title">' + esc(t('guide.toc')) + '</p>';
   for (var i = 0; i < heads.length; i++) {
     var id = 'guide-sec-' + i;
     heads[i].id = id;
@@ -13419,12 +13672,29 @@ function buildGuideTOC() {
      with a search bar pinned at the top of the chapter. The chapter is
      rendered from the live marker catalogs (markers.js renderSignReference),
      so it never drifts from the pins themselves. */
+  /* ca9: guide + legal editions per language; English is the fallback for
+     any missing passage, and every fallback is recorded for the build log. */
+  window.__i18nFallbacks = window.__i18nFallbacks || [];
+  function guideHtml() {
+    var all = window.OPOSSUM_FOOT_GUIDE_HTMLS || {};
+    var h = all[appLang()] || all.en || window.OPOSSUM_FOOT_GUIDE_HTML;
+    if (!all[appLang()] && appLang() !== 'en') window.__i18nFallbacks.push('guide:' + appLang());
+    return h;
+  }
+  function legalHtml() {
+    var all = window.OPOSSUM_FOOT_LEGAL_HTMLS || {};
+    var h = all[appLang()] || all.en || window.OPOSSUM_FOOT_LEGAL_HTML;
+    if (!all[appLang()] && appLang() !== 'en') window.__i18nFallbacks.push('legal:' + appLang());
+    return h;
+  }
+  window.__guideMode = null;
   function fillGuideBody() {
-    $('guide-title').textContent = "Trapper's guide";
-    $('guide-body').innerHTML = (window.OPOSSUM_FOOT_GUIDE_HTML || '<p class="dim">Guide not loaded.</p>') +
-      '<h3>Sign &amp; Forage Reference</h3>' +
-      '<p>The field information behind every marker — how to read the sign, who makes it, and the sources it stands on.</p>' +
-      '<div class="guide-ref-search"><input type="search" id="guide-ref-q" placeholder="Search the reference — a kind, an animal, a food…" autocomplete="off"></div>' +
+    window.__guideMode = 'guide';
+    $('guide-title').textContent = t('guide.title');
+    $('guide-body').innerHTML = (guideHtml() || '<p class="dim">' + esc(t('guide.notloaded')) + '</p>') +
+      '<h3>' + esc(t('guide.ref.title')) + '</h3>' +
+      '<p>' + esc(t('guide.ref.intro')) + '</p>' +
+      '<div class="guide-ref-search"><input type="search" id="guide-ref-q" placeholder="' + esc(t('guide.ref.search.ph')) + '" autocomplete="off"></div>' +
       '<div id="guide-ref-host"></div>';
     if (window.renderSignReference) window.renderSignReference($('guide-ref-host'), '');
     var q = $('guide-ref-q');
@@ -13451,18 +13721,18 @@ function buildGuideTOC() {
       }
     }
   };
-  function openLegalNotices() {
-    $('guide-title').textContent = 'Legal notices';
-    $('guide-body').innerHTML = window.OPOSSUM_FOOT_LEGAL_HTML || '<p class="dim">Notices not loaded.</p>';
-    openSheet('sheet-guide');
+  function fillLegalBody() {
+    window.__guideMode = 'legal';
+    $('guide-title').textContent = t('legal.title');
+    $('guide-body').innerHTML = legalHtml() || '<p class="dim">' + esc(t('legal.notloaded')) + '</p>';
   }
-  $('btn-legal').onclick = openLegalNotices;
-  /* (2026-11-25, Tanner): the Seasons door to the notices (added on
-     the Q211 placement spec, dressed as a yellow official button on
-     Build 67) is REMOVED — the notices are the app's own legal
-     matter, not season law, and the yellow coat in the Seasons stack
-     made them read as season law. Settings → Help & Legal is the
-     only door; nothing links here from Seasons. */
+  $('btn-legal').onclick = function () {
+    fillLegalBody();
+    openSheet('sheet-guide');
+  };
+  window.__refillGuideSheet = function () {
+    if (window.__guideMode === 'legal') fillLegalBody(); else fillGuideBody();
+  };
   $('btn-features-reset').onclick = function () {
     confirmModal('Reset features to defaults?',
       'This puts all the feature toggles back to their defaults. It will not delete any of your sets, catches, lines, photos, or memos — and you can tap everything back on again afterwards.',
@@ -13471,6 +13741,7 @@ function buildGuideTOC() {
     Store.data.mileageOn = true; /* Q8 */
     Store.data.tagRecordsOn = true; /* gw */
     Store.data.rulerOn = true; /* fy */
+    Store.data.sunOn = true; /* iv */
     /* Q14/Q62: tab reset is per-line — restores all five toggleable tabs on the active line. */
     var l = activeLine();
     if (l) l.tabs = { history: true, scorecard: true, seasons: true, licenses: true, totals: true };
@@ -13481,6 +13752,7 @@ function buildGuideTOC() {
     var tgcb = $('settings-tagrecords'); if (tgcb) tgcb.checked = true;
     renderMyTags(); /* gw: reset restores the My Tags section too */
     var rcb = $('settings-ruler'); if (rcb) rcb.checked = true;
+    var scb = $('settings-sun'); if (scb) scb.checked = true; /* iv */
     renderTabToggles();
     sfKeys.forEach(function (key) { var cb = $('settings-sf-' + key); if (cb) cb.checked = true; });
     applyFeatureToggles(); applySetFieldToggles();
@@ -13502,11 +13774,11 @@ function maybePromptHomeOnce() {
   if (!l || l.homeAsked || homePickMode) return false;
   l.homeAsked = true; Store.save();
   showModal(
-    '<h3>Where\'s your home ground?</h3>' +
-    '<p>The map can open right on your home ground every time — your county, your farms, right where you trap. Takes ten seconds.</p>' +
-    '<div class="btn-row home-choices"><button class="btn-secondary" id="m-home-skip" type="button">Not now</button>' +
-    '<button class="btn-secondary" id="m-home-map" type="button">Choose on map</button>' +
-    '<button class="btn-primary" id="m-home-gps" type="button">Use my location</button></div>'
+    '<h3>' + esc(t('onboard.home.q')) + '</h3>' +
+    '<p>' + esc(t('home.prompt.body', { x: 'county' })) + '</p>' +
+    '<div class="btn-row home-choices"><button class="btn-secondary" id="m-home-skip" type="button">' + esc(t('home.prompt.notnow')) + '</button>' +
+    '<button class="btn-secondary" id="m-home-map" type="button">' + esc(t('home.prompt.map')) + '</button>' +
+    '<button class="btn-primary" id="m-home-gps" type="button">' + esc(t('home.prompt.gps')) + '</button></div>'
   );
   $('m-home-skip').onclick = closeModal;
   $('m-home-map').onclick = function () { closeModal(); switchTab('map'); startHomePick(); };
@@ -13516,9 +13788,9 @@ function maybePromptHomeOnce() {
 
 function gpsPreselect() {
   var btn = $('btn-gps-state'), out = $('gps-state-result');
-  if (!('geolocation' in navigator)) { out.textContent = 'This device has no GPS — pick your state below.'; return; }
+  if (!('geolocation' in navigator)) { out.textContent = t('ob.nogps.us'); return; }
   btn.disabled = true;
-  out.textContent = 'Getting your location…';
+  out.textContent = t('ob.getting');
   navigator.geolocation.getCurrentPosition(function (pos) {
     btn.disabled = false;
     reverseGeocode(pos.coords.latitude, pos.coords.longitude).then(function (info) {
@@ -13528,14 +13800,14 @@ function gpsPreselect() {
       }
       if (match) {
         $('onboard-state').value = match.code;
-        out.textContent = 'Looks like you\u2019re in ' + match.name + ' — confirm below.';
+        out.textContent = t('ob.lookslike', { name: jurisName(match.code, match.name) });
       } else {
-        out.textContent = 'Could not tell the state from your location — pick it below.';
+        out.textContent = t('ob.couldnot.us');
       }
     });
   }, function () {
     btn.disabled = false;
-    out.textContent = 'Location unavailable — pick your state below.';
+    out.textContent = t('ob.unavail.us');
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 
@@ -13928,10 +14200,10 @@ function drawRouteEstimate(lineId) {
 /* Tanner 2026-10-07: the mileage modal is gone — trips live on the Paperwork
    tab itself (Mileage section), and the trip form returns straight there. */
 function showTripModal(lineId, tripId) {
-  var t = tripId ? tripById(tripId) : null;
+  var trip = tripId ? tripById(tripId) : null;
   /* Q72 (2026-10-01): Tanner — start prefilled from the last trip's end. */
   var lastEnd = '';
-  if (!t && Array.isArray(Store.data.trips)) {
+  if (!trip && Array.isArray(Store.data.trips)) {
     var lineTrips = Store.data.trips.filter(function (x) { return x.lineId === lineId; });
     if (lineTrips.length) {
       lineTrips.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
@@ -13957,20 +14229,20 @@ function showTripModal(lineId, tripId) {
      below the phone's viewport entirely on open. */
   showDockedModal(
     '<div class="modal-scroll">' +
-    '<h3>' + (t ? 'Edit trip' : 'Log a trip') + '</h3>' +
-    '<label class="field" for="m-trip-date">Date</label>' +
-    '<input type="date" id="m-trip-date" value="' + esc(t ? t.date : todayISO()) + '">' +
+    '<h3>' + esc(trip ? t('tripform.edit') : t('tripform.log')) + '</h3>' +
+    '<label class="field" for="m-trip-date">' + esc(t('tripform.date')) + '</label>' +
+    '<input type="date" id="m-trip-date" value="' + esc(trip ? trip.date : todayISO()) + '">' +
     /* Tanner 2026-10-07: the trip form walks the same kind of numbered flow as
        the mileage screen — start reading + photo, end reading + photo, then
        optional documentation at the end. */
     '<div class="tflow-step"><span class="mflow-n">1</span>Starting odometer</div>' +
     '<div class="odo-photo-row"><button type="button" class="btn-secondary odo-photo-btn" id="m-start-photo">📷 Photo of the reading</button>' +
     '<span class="dim" id="m-start-photo-note"></span></div>' +
-    '<input type="number" id="m-trip-start" inputmode="decimal" min="0" step="any" placeholder="e.g. 48210" value="' + esc(t ? t.startOdo : lastEnd) + '">' +
+    '<input type="number" id="m-trip-start" inputmode="decimal" min="0" step="any" placeholder="e.g. 48210" value="' + esc(trip ? trip.startOdo : lastEnd) + '">' +
     '<div class="tflow-step"><span class="mflow-n">2</span>Ending odometer</div>' +
     '<div class="odo-photo-row"><button type="button" class="btn-secondary odo-photo-btn" id="m-end-photo">📷 Photo of the reading</button>' +
     '<span class="dim" id="m-end-photo-note"></span></div>' +
-    '<input type="number" id="m-trip-end" inputmode="decimal" min="0" step="any" placeholder="e.g. 48296" value="' + esc(t ? t.endOdo : '') + '">' +
+    '<input type="number" id="m-trip-end" inputmode="decimal" min="0" step="any" placeholder="e.g. 48296" value="' + esc(trip ? trip.endOdo : '') + '">' +
     '<div class="odo-miles" id="m-trip-miles"></div>' +
     '<div class="tflow-step"><span class="mflow-n">3</span>More photos <span class="dim">(optional)</span></div>' +
     '<p class="dim" style="margin:0 0 4px">Route map screenshot, paperwork — anything for the record.</p>' +
@@ -13978,7 +14250,7 @@ function showTripModal(lineId, tripId) {
     '<span class="dim" id="m-map-photo-note"></span></div>' +
     '<div class="lic-grid" id="m-trip-photos"></div>' +
     '<label class="field" for="m-trip-notes">Notes <span class="dim">(optional)</span></label>' +
-    '<input type="text" id="m-trip-notes" maxlength="80" placeholder="e.g. River bottoms check" value="' + esc(t ? t.notes || '' : '') + '">' +
+    '<input type="text" id="m-trip-notes" maxlength="80" placeholder="e.g. River bottoms check" value="' + esc(trip ? trip.notes || '' : '') + '">' +
     /* hm (Q195): the notes row — Add photo full width, tip below. */
     '<div class="btn-row" style="margin-top:8px">' +
     '<button class="btn-small btn-ghost" id="m-note-photo" type="button">+ Add a photo</button></div>' +
@@ -13988,10 +14260,10 @@ function showTripModal(lineId, tripId) {
     '</div>' +
     '<div class="modal-actions">' +
     '<div class="btn-row"><button class="btn-secondary" id="m-cancel" type="button">Cancel</button>' +
-    '<button class="btn-primary" id="m-ok" type="button">' + (t ? 'Save' : '+ Add trip') + '</button></div>' +
+    '<button class="btn-primary" id="m-ok" type="button">' + esc(trip ? t('common.save') : t('tripform.add')) + '</button></div>' +
     /* Tanner 2026-10-07 (dg): the trip box lost its Delete button — deleting
        a trip happens here in the form, like the landowner Edit screen. */
-    (t ? '<button class="btn-danger" id="m-trip-del" type="button" style="margin-top:10px;width:100%">Delete trip</button>' : '') +
+    (trip ? '<button class="btn-danger" id="m-trip-del" type="button" style="margin-top:10px;width:100%">' + esc(t('tripform.delete')) + '</button>' : '') +
     '</div>'
   );
   /* Live miles readout — updates as he types. */
@@ -13999,7 +14271,7 @@ function showTripModal(lineId, tripId) {
     var s = parseFloat($('m-trip-start').value), e = parseFloat($('m-trip-end').value);
     var el = $('m-trip-miles');
     if (isFinite(s) && isFinite(e) && e >= s) {
-      el.textContent = 'Trip miles: ' + (e - s).toFixed(1);
+      el.textContent = t('trip.miles', { d: (e - s).toFixed(1) });
     } else {
       el.textContent = '';
     }
@@ -14022,10 +14294,10 @@ function showTripModal(lineId, tripId) {
     box.querySelectorAll('[data-pending-note]').forEach(function (el) { el.remove(); });
     notePhotos.forEach(function (b) {
       var img = document.createElement('img');
-      img.className = 'photo-thumb'; img.alt = 'Note photo';
+      img.className = 'photo-thumb'; img.alt = t('trip.alt.note');
       img.setAttribute('data-pending-note', '1');
       img.src = URL.createObjectURL(b);
-      img.title = 'Tap to enlarge';
+      img.title = t('photo.tap');
       img.onclick = function () { openFullPhoto(b); };
       box.appendChild(img);
     });
@@ -14049,7 +14321,7 @@ function showTripModal(lineId, tripId) {
     if (!f || !photoTarget) return;
     var target = photoTarget;
     photoTarget = null;
-    /* A failed photo never blocks anything — it just doesn't attach. */
+    /* A failed photo never blocks anything — it just doesn'trip attach. */
     try {
       downscalePhoto(f, function (blob) {
         if (!blob) return;
@@ -14058,16 +14330,16 @@ function showTripModal(lineId, tripId) {
         else if (target === 'note') { notePhotos.push(blob); renderTripNotePhotos(); }
         else { endPhoto = blob; setPhotoThumb('m-end-photo-note', blob); }
       });
-    } catch (e) { /* noop — saving the trip matters, the photo doesn't */ }
+    } catch (e) { /* noop — saving the trip matters, the photo doesn'trip */ }
   };
   /* Q163 (revised): show already-attached trip photos as thumbnails; tap
      opens full-size in a new tab (back-link returns to the app). */
-  if (t) {
+  if (trip) {
     IDB.all('photos').then(function (all) {
       var grid = $('m-trip-photos');
       if (!grid) return;
       all.forEach(function (p) {
-        if (!p || p.tripId !== t.id || !p.blob) return;
+        if (!p || p.tripId !== trip.id || !p.blob) return;
         var img = document.createElement('img');
         img.src = photoURL(p);
         /* hm (Q195): notes photos live in the Notes strip, not the
@@ -14075,7 +14347,7 @@ function showTripModal(lineId, tripId) {
         if (p.kind === 'note') {
           var strip = $('m-trip-note-photos');
           if (!strip) return;
-          img.className = 'photo-thumb'; img.alt = 'Note photo'; img.title = 'Tap to enlarge';
+          img.className = 'photo-thumb'; img.alt = t('trip.alt.note'); img.title = t('photo.tap');
           img.onclick = function () { openFullPhoto(p.blob); };
           strip.appendChild(img);
           return;
@@ -14088,18 +14360,18 @@ function showTripModal(lineId, tripId) {
     }).catch(function () { /* photos are optional */ });
   }
   $('m-cancel').onclick = function () { closeModal(); switchTab('licenses'); };
-  if (t && $('m-trip-del')) $('m-trip-del').onclick = function () { deleteTrip(lineId, tripId); };
+  if (trip && $('m-trip-del')) $('m-trip-del').onclick = function () { deleteTrip(lineId, tripId); };
   $('m-ok').onclick = function () {
     var date = $('m-trip-date').value;
     var s = $('m-trip-start').value.trim(), e = $('m-trip-end').value.trim();
     var err = validateTrip(date, s, e);
     if (err) { toast(err); return; }
-    var rec = t || { id: uid('trip'), lineId: lineId, createdAt: Date.now() };
+    var rec = trip || { id: uid('trip'), lineId: lineId, createdAt: Date.now() };
     rec.date = date;
     rec.startOdo = parseFloat(s);
     rec.endOdo = parseFloat(e);
     rec.notes = $('m-trip-notes').value.trim();
-    if (!t) {
+    if (!trip) {
       if (!Array.isArray(Store.data.trips)) Store.data.trips = [];
       Store.data.trips.push(rec);
     }
@@ -14120,7 +14392,7 @@ function showTripModal(lineId, tripId) {
       IDB.put('photos', { id: uid('p'), tripId: rec.id, lineId: rec.lineId, kind: 'note', blob: b, mime: b.type || 'image/jpeg', createdAt: Date.now() }).catch(function () {});
     });
     closeModal(); switchTab('licenses');
-    toast(t ? 'Trip updated.' : 'Trip logged.');
+    toast(trip ? 'Trip updated.' : 'Trip logged.');
   };
 }
 function deleteTrip(lineId, tripId) {
@@ -14204,14 +14476,14 @@ function wireUp() {
   };
   $('btn-home-gps').onclick = function () {
     var out = $('gps-home-result');
-    if (!('geolocation' in navigator)) { out.textContent = 'This device has no GPS — choose on the map instead.'; return; }
-    out.textContent = 'Getting your location…';
+    if (!('geolocation' in navigator)) { out.textContent = t('home.nogps'); return; }
+    out.textContent = t('ob.getting');
     navigator.geolocation.getCurrentPosition(function (pos) {
       saveHome(pos.coords.latitude, pos.coords.longitude);
       Store.data.onboarded = true; Store.save();
       enterMain();
     }, function () {
-      out.textContent = 'Location unavailable — choose on the map instead.';
+      out.textContent = t('home.unavail');
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   };
   $('btn-home-map').onclick = function () {
@@ -14231,12 +14503,9 @@ function wireUp() {
   });
   /* Q186: city jump in the home picker (bundled city list, offline). */
   $('home-city').addEventListener('input', renderCityMatches);
+  $('btn-home-city').onclick = homeCitySubmit;
   $('home-city').addEventListener('keydown', function (ev) {
-    if (ev.key === 'Enter') {
-      ev.preventDefault();
-      var ms = cityMatches(this.value);
-      if (ms.length) homeCityJump(ms[0]);
-    }
+    if (ev.key === 'Enter') { ev.preventDefault(); homeCitySubmit(); }
   });
   /* Q53: change home from Settings — re-settable, never permanent. */
   $('btn-change-home').onclick = function () { switchTab('map'); startHomePick(); };
@@ -14888,13 +15157,14 @@ fitAppHeight(); /* set it at parse time too, before first paint */
 function boot() {
   fitAppHeight(); /* fh: pin the app to the true visible height (see below) */
   Store.load();
+  applyStaticI18n(); /* ca9 (store merge 2026-12-04): static chrome in the reader's language from first paint — the beta calls this from its viewport diagnostic, which the store build removed (Item 8), so boot carries it here */
   /* ho (Q249): the set form's static combo fields, wired once — their
      option lists are computed live (maker catalog, the type cascade's
      stash, the foundation/variation stashes). */
   comboAttach('sf-maker', 'sf-maker-suggest', function () { return makerComboOptions(); }, {});
-  comboAttach('sf-type', 'sf-type-suggest', function () { return window._sfTypeOpts || ALL_TRAP_TYPES.slice(); }, { noneLabel: 'None' });
-  comboAttach('sf-settype', 'sf-settype-suggest', function () { return window._sfSetTypeOpts || []; }, { noneLabel: 'None' });
-  comboAttach('sf-setvariation', 'sf-setvariation-suggest', function () { return window._sfVarOpts || []; }, { noneLabel: 'None',
+  comboAttach('sf-type', 'sf-type-suggest', function () { return window._sfTypeOpts || ALL_TRAP_TYPES.slice(); }, { noneLabel: t('common.none') });
+  comboAttach('sf-settype', 'sf-settype-suggest', function () { return window._sfSetTypeOpts || []; }, { noneLabel: t('common.none') });
+  comboAttach('sf-setvariation', 'sf-setvariation-suggest', function () { return window._sfVarOpts || []; }, { noneLabel: t('common.none'),
     /* gj: variation customs live under their foundation — the bag key
        follows the Set Type field's current value; no foundation
        picked, no bag (the value still lands; variationFieldValue's
@@ -14992,7 +15262,7 @@ function boot() {
   wireUp();
   IDB.open().then(function () {
     if (DEMO_ACTIVE) seedDemoIDB();
-    $('splash-status').textContent = 'Follow along.';
+    $('splash-status').textContent = tEn('Follow along.');
     /* B17: hold the splash a few seconds so the logo gets its moment. */
     setTimeout(function () {
       if (Store.data.onboarded && activeStateCode() && stateData()) enterMain();
@@ -15000,16 +15270,93 @@ function boot() {
       if (DEMO_ACTIVE) toast('Demo mode — fictional data.');
     }, 3000);
   });
-  /* service worker: http(s) only — skipped on file://.
-     Store build: the worker only keeps the shell and map tiles cached
-     for offline use. App updates come from the store, so the version-stamp era
-     version-stamp check and reload machinery are removed. */
+  /* service worker: http(s) only — skipped on file:// */
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js')
+      var swReg = null;
+      navigator.serviceWorker.register('sw.js').then(function (reg) { swReg = reg; })
         .catch(function () { /* offline still works without it */ });
+      /* A new build took charge while this page still runs the old one:
+         offer a one-tap reload. (hi: the version check below no longer
+         waits for the tap — see reloadOnceFor. This message path keeps
+         the banner as the manual fallback.) */
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'OF_NEW_VERSION') showUpdateBanner();
+      });
+      /* hi: when a new worker takes control of this page, ask whether
+         the running build is stale — checkBuildFresh spends the one
+         guarded reload if it is. A first-install claim finds the
+         running build matching and does nothing. */
+      navigator.serviceWorker.addEventListener('controllerchange', function () { checkBuildFresh(); });
+      /* hh: an installed PWA can sit on an old worker for days if the
+         browser only looks for a new one on cold navigation — ask for
+         an update check whenever the app returns to the foreground.
+         (The hg Mapbox field failure may have been exactly this: the
+         new worker never took charge on the phone.) */
+      function pokeSwUpdate() {
+        if (!swReg || !swReg.update) return;
+        try { swReg.update().catch(function () { /* offline: stay quiet */ }); }
+        catch (e) { /* an update check is a backstop, never a fault */ }
+      }
+      /* backstop: version stamp check on load, when the app is
+         foregrounded, and periodically */
+      checkBuildFresh();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) { checkBuildFresh(); pokeSwUpdate(); } });
+      window.addEventListener('pageshow', function () { checkBuildFresh(); pokeSwUpdate(); });
+      setInterval(checkBuildFresh, 5 * 60 * 1000);
     });
   }
+}
+
+var _updateBannerShown = false;
+function showUpdateBanner() {
+  if (_updateBannerShown) return;
+  _updateBannerShown = true;
+  var d = document.createElement('div');
+  d.id = 'update-banner';
+  var s = document.createElement('span');
+  s.textContent = t('update.ready');
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'update-reload';
+  b.textContent = t('update.reload');
+  b.addEventListener('click', function () { window.location.reload(); });
+  d.appendChild(s);
+  d.appendChild(b);
+  document.body.appendChild(d);
+}
+/* hi (2026-11-19): a detected update now takes over ONCE on its
+   own. Through hh, checkBuildFresh and the OF_NEW_VERSION message
+   both ended at the banner — if the tap never came, the open page
+   ran the old build under the new worker indefinitely (the
+   nag-only takeover defect). Now a mismatch spends a single
+   guarded reload: the guard is the target stamp kept in
+   localStorage, so the same target can never reload twice; if
+   the page comes back still mismatched, the banner returns as
+   the manual path. The guard clears as soon as the running build
+   matches the live stamp again. */
+var UPDATE_GUARD_KEY = 'of-reload-for';
+function reloadOnceFor(target) {
+  var seen = null;
+  try { seen = window.localStorage.getItem(UPDATE_GUARD_KEY); } catch (e) { /* storage unavailable: banner */ }
+  if (seen === target) { showUpdateBanner(); return; }
+  try { window.localStorage.setItem(UPDATE_GUARD_KEY, target); }
+  catch (e) { showUpdateBanner(); return; }
+  window.location.reload();
+}
+function checkBuildFresh() {
+  fetch('version.txt', { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw 0;
+    return r.text();
+  }).then(function (t) {
+    t = (t || '').trim();
+    if (!t) return;
+    if (APP_VERSION.indexOf(t) !== -1) {
+      try { window.localStorage.removeItem(UPDATE_GUARD_KEY); } catch (e) { /* a spent guard may stay spent */ }
+      return;
+    }
+    reloadOnceFor(t);
+  }).catch(function () { /* offline: stay quiet */ });
 }
 
 document.addEventListener('DOMContentLoaded', boot);

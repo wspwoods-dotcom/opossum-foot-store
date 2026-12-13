@@ -142,29 +142,34 @@ var Unlock = (function () {
     });
   }
 
-  function openUnlockSheet(reason, detail) {
+  /* Store sync to ca10 (2026-12-01): the sheet copy is remembered so a
+     language switch can re-render it in the new language while the
+     sheet stands open (applyLanguage calls renderStatus). */
+  var lastCopy = null;
+  function applyUnlockCopy() {
     var copy = $('unlock-copy');
-    if (copy) {
-      detail = detail || {};
-      if (reason === 'line') {
-        copy.textContent = 'A second line is part of the full app. Free covers one line — three dozen sets on it, forever.';
-      } else if (reason === 'pins') {
-        copy.textContent = 'That file would put ' + ((detail.lineSets || 0) + (detail.newSets || 0)) +
-          ' sets on this line — free is three dozen sets on one line. Delete sets until it fits, or unlock the full app and bring them all in.';
-      } else if (reason === 'backup') {
-        copy.textContent = detail.mode === 'merge'
-          ? 'That import would put ' + (detail.mergeLineSets || 0) +
-            ' sets on this line — free is three dozen sets on one line. Unlock the full app, or restore a purchase you already made, and it all comes in.'
-          : 'That backup holds ' + (detail.fileSets || 0) + ' sets' +
-            ((detail.fileLines || 1) > 1 ? ' on ' + detail.fileLines + ' lines' : '') +
-            ' — past the free tier\u2019s three dozen sets on one line. Unlock the full app, or restore a purchase you already made, and it restores whole.';
-      } else if (reason === 'transfer') {
-        copy.textContent = 'That shared line carries ' + (detail.fileSets || 0) +
-          ' sets — past the free tier\u2019s three dozen on one line. Unlock the full app and it lands whole.';
-      } else {
-        copy.textContent = 'That is three dozen sets on this line — the free tier\u2019s full measure.';
-      }
+    if (!copy || !lastCopy) return;
+    var reason = lastCopy.reason, detail = lastCopy.detail || {};
+    if (reason === 'line') {
+      copy.textContent = t('unlock.copy.line');
+    } else if (reason === 'pins') {
+      copy.textContent = t('unlock.copy.pins', { total: (detail.lineSets || 0) + (detail.newSets || 0) });
+    } else if (reason === 'backup') {
+      copy.textContent = detail.mode === 'merge'
+        ? t('unlock.copy.backupmerge', { n: detail.mergeLineSets || 0 })
+        : t('unlock.copy.backupwhole', {
+            n: detail.fileSets || 0,
+            lines: (detail.fileLines || 1) > 1 ? t('unlock.copy.linespart', { m: detail.fileLines }) : ''
+          });
+    } else if (reason === 'transfer') {
+      copy.textContent = t('unlock.copy.transfer', { n: detail.fileSets || 0 });
+    } else {
+      copy.textContent = t('unlock.copy.sets');
     }
+  }
+  function openUnlockSheet(reason, detail) {
+    lastCopy = { reason: reason, detail: detail || {} };
+    applyUnlockCopy();
     renderStatus();
     openSheet('sheet-unlock');
   }
@@ -186,19 +191,19 @@ var Unlock = (function () {
   }
   function buy() {
     var np = plugin();
-    if (!np) { toast('Unlocking happens in the app itself, from the App Store or Google Play.'); return; }
+    if (!np) { toast(t('unlock.toast.browser')); return; }
     np.isBillingSupported().then(function (r) {
-      if (r && r.isBillingSupported === false) { toast('This device cannot make store purchases.'); return null; }
+      if (r && r.isBillingSupported === false) { toast(t('unlock.toast.nobilling')); return null; }
       return np.purchaseProduct({ productIdentifier: PRODUCT_ID, productType: 'inapp' });
     }).then(function (tx) {
       if (!tx) return;
       setUnlocked(true);
       closeSheets();
-      toast('Full app unlocked — every set, every line. Thank you.');
+      toast(t('unlock.toast.unlocked'));
     }).catch(function (err) {
       if (window.console && console.warn) console.warn('Opossum Foot purchase failed:', err);
       var why = storeErrText(err);
-      toast('The purchase did not go through — nothing was charged.' + (why ? ' The store said: ' + why : ''));
+      toast(t('unlock.toast.fail') + (why ? t('unlock.toast.storesaid') + why : ''));
     });
   }
   function ownsFullApp(purchases) {
@@ -213,19 +218,19 @@ var Unlock = (function () {
   }
   function restore(quiet) {
     var np = plugin();
-    if (!np) { if (!quiet) toast('Restore happens in the app itself, from the App Store or Google Play.'); return; }
+    if (!np) { if (!quiet) toast(t('unlock.toast.restorebrowser')); return; }
     np.restorePurchases().then(function () { return np.getPurchases(); }).then(function (purchases) {
       if (ownsFullApp(purchases)) {
         setUnlocked(true);
-        if (!quiet) { closeSheets(); toast('Full app restored — welcome back.'); }
+        if (!quiet) { closeSheets(); toast(t('unlock.toast.restored')); }
       } else if (!quiet) {
-        toast('No full-app purchase was found for this store account.');
+        toast(t('unlock.toast.nopurchase'));
       }
     }).catch(function (err) {
       if (window.console && console.warn) console.warn('Opossum Foot restore failed:', err);
       if (!quiet) {
         var why = storeErrText(err);
-        toast('Restore could not reach the store — try again with a connection.' + (why ? ' The store said: ' + why : ''));
+        toast(t('unlock.toast.restorefail') + (why ? t('unlock.toast.storesaid') + why : ''));
       }
     });
   }
@@ -235,17 +240,21 @@ var Unlock = (function () {
     var status = $('fullapp-status'), actions = $('fullapp-actions'), note = $('fullapp-note');
     if (!status) return;
     if (isUnlocked()) {
-      status.textContent = 'Full app — unlocked. Every set, every line.';
+      status.textContent = t('unlock.status.unlocked');
       if (actions) actions.style.display = 'none';
-      if (note) note.textContent = 'One price, once — paid. Every future update included.';
+      if (note) note.textContent = t('unlock.note.unlocked');
     } else {
-      status.textContent = 'Free — three dozen sets on one line.';
+      status.textContent = t('unlock.status.free');
       if (actions) actions.style.display = '';
-      if (note) note.textContent = 'One price, once. No subscription — every future update included.';
+      if (note) note.textContent = t('unlock.note.locked');
     }
     var buyBtn = $('btn-unlock'), sheetBuy = $('btn-unlock-buy');
-    if (buyBtn) buyBtn.textContent = 'Unlock the full app — ' + priceText;
-    if (sheetBuy) sheetBuy.textContent = 'Unlock the full app — ' + priceText;
+    if (buyBtn) buyBtn.textContent = t('unlock.buy', { price: priceText });
+    if (sheetBuy) sheetBuy.textContent = t('unlock.buy', { price: priceText });
+    /* a language switch while the unlock sheet stands open re-renders
+       its copy too (see applyUnlockCopy) */
+    var sheet = $('sheet-unlock');
+    if (sheet && sheet.classList.contains('show')) applyUnlockCopy();
   }
   function refreshPrice() {
     var np = plugin();

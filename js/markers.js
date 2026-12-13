@@ -27,6 +27,11 @@ var Markers = (function () {
   var layer = null, mapRef = null;
   var FAM_LABEL = { homes: 'Homes & structures', ground: 'Ground sign', tree: 'Tree & vegetation', feeding: 'Feeding & remains', scent: 'Scent & communication', forage: 'Forage & finds' };
   var FORAGE_FAM_LABEL = { fungi: 'Fungi & mushrooms', fruit: 'Fruits & berries', greens: 'Greens, shoots & plants', mast: 'Nuts & mast', other: 'Other finds' };
+  /* i18n (store merge 2026-12-04): family labels follow the app language
+     where the i18n table carries them; the English data record is the
+     fallback — the same helpers the beta's markers.js carries. */
+  function famLabel(k) { var v = t('mk.fam.' + k); return v !== 'mk.fam.' + k ? v : (FAM_LABEL[k] || k); }
+  function forageFamLabel(k) { var v = t('mk.ffam.' + k); return v !== 'mk.ffam.' + k ? v : (FORAGE_FAM_LABEL[k] || ''); }
 
   function data() {
     if (!Store.data) return [];
@@ -510,11 +515,11 @@ var Markers = (function () {
     $('mk-detail-title').textContent = displayName(mk);
     var kindShort = String(mk.name || 'Marker').split(' / ')[0];
     $('mk-badges').innerHTML = '<span class="badge mk-kind-badge">' + esc(kindShort) + '</span>';
-    var famLabel = mk.cat === 'sign' ? FAM_LABEL[mk.fam] : mk.cat === 'custom' ? 'Custom kind' : FORAGE_FAM_LABEL[(forageEntry(mk.ref) || {}).fam] || 'Forage & finds';
+    var famText = mk.cat === 'sign' ? famLabel(mk.fam) : mk.cat === 'custom' ? 'Custom kind' : forageFamLabel((forageEntry(mk.ref) || {}).fam) || famLabel('forage');
     var fHtml = '';
     function fRow(label, val) { if (val) fHtml += '<dt>' + esc(label) + '</dt><dd>' + esc(val) + '</dd>'; }
     fRow('Kind', mk.name);
-    fRow('Family', famLabel);
+    fRow('Family', famText);
     fRow('Type', mk.poly ? 'Area' : 'Pin');
     fRow('Date', new Date(mk.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
     $('mk-fields').innerHTML = fHtml;
@@ -684,7 +689,7 @@ var Markers = (function () {
         rows += '<div class="mk-ref-row">' + glyphSpan(SIGN_GLYPHS[e.ref]) + '<div><strong>' + esc(e.name) + '</strong>' +
           '<p>' + esc(e.desc) + '</p><p class="dim">Who makes it: ' + esc(e.species) + ' · Skill: ' + esc(e.skill) + '</p></div></div>';
       });
-      if (rows) { html += '<h4 class="mk-ref-fam">' + Markers.famLabel[fam] + '</h4>' + rows; any = true; }
+      if (rows) { html += '<h4 class="mk-ref-fam">' + esc(t('mk.fam.' + fam) !== 'mk.fam.' + fam ? t('mk.fam.' + fam) : Markers.famLabel[fam]) + '</h4>' + rows; any = true; }
     });
     var frows = '';
     FORAGE_CATALOG.forEach(function (e) {
@@ -695,7 +700,7 @@ var Markers = (function () {
         (e.safety ? '<p class="mk-safety">Caution: ' + esc(e.safety) + '</p>' : '') + '</div></div>';
     });
     if (frows) {
-      html += '<h4 class="mk-ref-fam">Forage &amp; finds</h4>' +
+      html += '<h4 class="mk-ref-fam">' + esc(famLabel('forage')) + '</h4>' +
         '<p class="dim mk-disclaimer">Not a foraging guide: these pins mark where things grow and what feeds on them — not what is safe to eat. Never eat a wild plant or mushroom based on this app; confirm any identification with a trusted field guide or an expert first.</p>' + frows;
       any = true;
     }
