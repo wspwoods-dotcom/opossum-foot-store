@@ -231,7 +231,7 @@
   {
    "common_name": "Striped skunk",
    "iac_reference": "OAC 1501:31-15-18",
-   "notes": "The rule says 'skunk'; modeled as striped skunk.",
+   "notes": "The rule says 'skunk'; this entry is the striped skunk.",
    "permit_requirements": [],
    "scientific_name": "Mephitis mephitis",
    "scientific_name_note": "Standard taxonomy; not stated in the Ohio sources used.",
@@ -393,7 +393,7 @@
   {
    "common_name": "Weasel",
    "iac_reference": "OAC 1501:31-15-18",
-   "notes": "The rule says 'weasel' without specifying species; modeled as Weasel with no scientific name.",
+   "notes": "The rule says 'weasel' without specifying species.",
    "permit_requirements": [],
    "scientific_name": null,
    "scientific_name_note": "The rule does not specify which weasel species; no scientific name modeled.",

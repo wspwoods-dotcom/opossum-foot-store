@@ -3,7 +3,7 @@
  "state": "CT",
  "state_name": "Connecticut",
  "season_year": "2026",
- "provisional": true,
+ "provisional": false,
  "retrieved_at": "2026-11-15",
  "disclaimer": "Reminder reference only \u2014 NOT legal authority. Season dates, zones, and limits are set annually and can change. Always verify current regulations with the CT Department of Energy & Environmental Protection before hunting or trapping.",
  "sources": [

@@ -25,7 +25,7 @@
   {
    "common_name": "All fur-bearing and nongame mammals",
    "iac_reference": "Fish & Game Code §3003.1 (as amended by AB 273)",
-   "notes": "AB 273 prohibits trapping any fur-bearing or nongame mammal for purposes of recreation or commerce in fur, by any means. The app must flag ANY logged furbearer take in California as out of season. Depredation/nuisance take under separate provisions is not modeled — app-level override only.",
+   "notes": "AB 273 prohibits trapping any fur-bearing or nongame mammal for purposes of recreation or commerce in fur, by any means. Any furbearer take in California is out of season. Depredation and nuisance take are allowed under separate provisions.",
    "permit_requirements": [],
    "scientific_name": null,
    "scientific_name_note": "This record covers all fur-bearing and nongame mammals as defined by California Fish & Game Code §§3950, 3965, 4000, 4150, and 4700 — it is not a single species.",

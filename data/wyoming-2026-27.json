@@ -504,7 +504,7 @@
   {
    "common_name": "Gray wolf (inside Wolf Trophy Game Management Area)",
    "iac_reference": "2026 Wyoming Furbearing Animal Hunting and Trapping Regulations; Chapter 47 (2026 draft)",
-   "notes": "Inside the WTGMA (and Seasonal WTGMA), gray wolves are trophy game animals: they may be taken ONLY with legal firearms and archery equipment during open gray wolf hunting seasons (Chapter 47) \u2014 NOT by trapping. The 2026 Chapter 47 draft proposed Sep 15\u2013Dec 31 hunt areas, but the adopted final was not yet confirmed at verification. Not modeled as a hunting season \u2014 this entry exists so the app warns against trapping.",
+   "notes": "Inside the WTGMA (and Seasonal WTGMA), gray wolves are trophy game animals: they may be taken ONLY with legal firearms and archery equipment during open gray wolf hunting seasons (Chapter 47) \u2014 NOT by trapping. The 2026 Chapter 47 draft proposed Sep 15\u2013Dec 31 hunt areas; check the adopted final regulations for the confirmed hunting dates. There is no trapping season in the WTGMA.",
    "permit_requirements": [],
    "scientific_name": "Canis lupus",
    "scientific_name_note": "Standard taxonomy; not stated in WGFD guide.",

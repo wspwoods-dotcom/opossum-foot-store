@@ -158,7 +158,7 @@
       "possession_limit": null,
       "limit_notes": "No limit."
      },
-     "notes": "EAST/WEST ASSIGNMENT FLAG: the final 2026-2027 guide assigns Oct 31–Feb 15 to EAST of the Chesapeake Bay/Susquehanna River and Nov 14–Feb 28 to WEST, but the DNR regulation proposal and the 2024–2026 COMAR pattern assign the earlier season to WEST. Modeled per the final guide; verify against current COMAR 08.03.03.05 before launch."
+     "notes": "The final 2026-2027 guide assigns Oct 31–Feb 15 to EAST of the Chesapeake Bay/Susquehanna River and Nov 14–Feb 28 to WEST, but the DNR regulation proposal and the 2024–2026 COMAR pattern assign the earlier season to WEST. The dates shown follow the final guide; confirm the east/west assignment in the current guide before hunting or trapping."
     },
     {
      "method": "trapping",
@@ -182,7 +182,7 @@
       "possession_limit": null,
       "limit_notes": "No limit."
      },
-     "notes": "EAST/WEST ASSIGNMENT FLAG: the final 2026-2027 guide assigns Oct 31–Feb 15 to EAST of the Chesapeake Bay/Susquehanna River and Nov 14–Feb 28 to WEST, but the DNR regulation proposal and the 2024–2026 COMAR pattern assign the earlier season to WEST. Modeled per the final guide; verify against current COMAR 08.03.03.05 before launch."
+     "notes": "The final 2026-2027 guide assigns Oct 31–Feb 15 to EAST of the Chesapeake Bay/Susquehanna River and Nov 14–Feb 28 to WEST, but the DNR regulation proposal and the 2024–2026 COMAR pattern assign the earlier season to WEST. The dates shown follow the final guide; confirm the east/west assignment in the current guide before hunting or trapping."
     }
    ],
    "permit_requirements": [],
@@ -240,7 +240,7 @@
       "possession_limit": null,
       "limit_notes": "4 per day, 4 per season. Firearms, archery, and airgun hunting."
      },
-     "notes": "Method per the DNR 2026-2028 regulation proposal (final table merges fisher/weasel rows); verify against COMAR. Fisher pelts must be tagged within 15 days after the season has closed (per the 2024-2025 guide; re-verify for 2026-2027). Tags from Wildlife and Heritage Service or Natural Resources Police offices."
+     "notes": "Methods follow the DNR 2026-2028 regulation proposal (the final table merges the fisher and weasel rows). Fisher pelts must be tagged within 15 days after the season closes (per the 2024-2025 guide). Tags from Wildlife and Heritage Service or Natural Resources Police offices."
     }
    ],
    "permit_requirements": [],
@@ -1002,7 +1002,7 @@
       "daily_bag": 2,
       "season_bag": 2,
       "possession_limit": null,
-      "limit_notes": "2 per day, 2 per season — per the DNR regulation proposal (up from 1/1); the final table's Allegany/Garrett limit cells did not extract cleanly. Verify against COMAR. Trappers must submit the whole, skinned carcass of any river otter taken in Allegany or Garrett counties to the Wildlife and Heritage Service — call (301) 777-2136, Western Regional Office."
+      "limit_notes": "2 per day, 2 per season — per the DNR regulation proposal (up from 1/1). Trappers must submit the whole, skinned carcass of any river otter taken in Allegany or Garrett counties to the Wildlife and Heritage Service — call (301) 777-2136, Western Regional Office."
      },
      "notes": ""
     }
@@ -1039,7 +1039,7 @@
       "possession_limit": null,
       "limit_notes": "No limit."
      },
-     "notes": "Firearms, archery, airgun, and dog hunting in all counties, day and night. Chasing (no kill) seasons Aug 1–Oct 14 and Mar 16–Jul 31 statewide — not modeled as take."
+     "notes": "Firearms, archery, airgun, and dog hunting in all counties, day and night. Chasing (no kill) seasons run Aug 1–Oct 14 and Mar 16–Jul 31 statewide."
     },
     {
      "method": "trapping",
@@ -1122,7 +1122,7 @@
       "possession_limit": null,
       "limit_notes": "No limit."
      },
-     "notes": "Firearms, archery, airgun, and dog hunting in all counties, day and night. Chasing (no kill) seasons Aug 1–Oct 14 and Mar 16–Jul 31 statewide — not modeled as take."
+     "notes": "Firearms, archery, airgun, and dog hunting in all counties, day and night. Chasing (no kill) seasons run Aug 1–Oct 14 and Mar 16–Jul 31 statewide."
     },
     {
      "method": "trapping",

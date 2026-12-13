@@ -966,7 +966,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "Modeled as one continuous-year entry; Idaho treats this species as predatory, taken year-round."
+   "notes": "Idaho treats this species as predatory; it may be taken year-round."
   },
   {
    "common_name": "Raccoon",
@@ -1049,7 +1049,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "Modeled as one continuous-year entry; Idaho treats this species as predatory, taken year-round."
+   "notes": "Idaho treats this species as predatory; it may be taken year-round."
   },
   {
    "common_name": "Striped skunk",
@@ -1132,7 +1132,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "Modeled as one continuous-year entry; Idaho treats this species as predatory, taken year-round."
+   "notes": "Idaho treats this species as predatory; it may be taken year-round."
   },
   {
    "common_name": "Weasel (least and short-tailed)",
@@ -1215,7 +1215,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "Modeled as one continuous-year entry; Idaho treats this species as predatory, taken year-round."
+   "notes": "Idaho treats this species as predatory; it may be taken year-round."
   },
   {
    "common_name": "Black-tailed jackrabbit",
@@ -1298,7 +1298,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "Modeled as one continuous-year entry; Idaho treats this species as predatory, taken year-round."
+   "notes": "Idaho treats this species as predatory; it may be taken year-round."
   },
   {
    "common_name": "Virginia opossum",
@@ -2091,7 +2091,7 @@
     "Idaho trapping license with Wolf Trapper Education course validation",
     "Wolf tag(s) (calendar-year tags)"
    ],
-   "notes": "Wolves are managed under Idaho's big game rules and have separate hunting and trapping seasons — this entry models TRAPPING only. A valid trapping license WITH Wolf Trapper Education course validation and wolf tag(s) is required. Wolf tags are valid for the calendar year. Any person wishing to trap wolves must first complete the Idaho wolf trapper education/certification course. Diverters are optional but encouraged in moose country; minimum loop stops and breakaway devices are recommended. Idaho wolf trapping seasons are the subject of a lawsuit in federal court. Before placing wolf traps, trappers are responsible for checking the IDFG website to confirm what seasons are open: idfg.idaho.gov/rules/big-game. Wolf trapping seasons in 19 Idaho counties are closed due to the federal court decision (see booklet page 83 map)."
+   "notes": "Wolves are managed under Idaho's big game rules and have separate hunting and trapping seasons — the seasons shown here are the trapping seasons. A valid trapping license WITH Wolf Trapper Education course validation and wolf tag(s) is required. Wolf tags are valid for the calendar year. Any person wishing to trap wolves must first complete the Idaho wolf trapper education/certification course. Diverters are optional but encouraged in moose country; minimum loop stops and breakaway devices are recommended. Idaho wolf trapping seasons are the subject of a lawsuit in federal court. Before placing wolf traps, trappers are responsible for checking the IDFG website to confirm what seasons are open: idfg.idaho.gov/rules/big-game. Wolf trapping seasons in 19 Idaho counties are closed due to the federal court decision (see booklet page 83 map)."
   },
   {
    "common_name": "Gray wolf (public land, Units 48-49)",

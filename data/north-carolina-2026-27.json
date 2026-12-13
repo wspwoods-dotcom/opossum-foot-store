@@ -253,9 +253,9 @@
       "daily_bag": null,
       "season_bag": null,
       "possession_limit": null,
-      "limit_notes": "Trapping: Oct. 1, 2026 – Feb. 28, 2027, statewide. County fox seasons established by local law vary by county (see ‘Foxes’ in the Regulations Digest); not modeled county-by-county."
+      "limit_notes": "Trapping: Oct. 1, 2026 – Feb. 28, 2027, statewide. County fox seasons established by local law vary by county (see ‘Foxes’ in the Regulations Digest); and are not shown separately."
      },
-     "notes": "Trapping: Oct. 1, 2026 – Feb. 28, 2027, statewide. County fox seasons established by local law vary by county (see ‘Foxes’ in the Regulations Digest); not modeled county-by-county."
+     "notes": "Trapping: Oct. 1, 2026 – Feb. 28, 2027, statewide. County fox seasons established by local law vary by county (see ‘Foxes’ in the Regulations Digest); and are not shown separately."
     },
     {
      "method": "trapping",
@@ -291,7 +291,7 @@
    "permit_requirements": [
     "Fox pelts/carcasses must be tagged with an NCWRC tag before being sold or otherwise transferred (tag $2.25), except where local laws do not require fox tagging."
    ],
-   "notes": "County fox seasons set by local law vary by county and were not verified county-by-county for 2026-27; the statewide trapping season is modeled, along with the Regulations Digest's January fox trapping season in Clay, Graham, Henderson, Macon, and Tyrrell counties.",
+   "notes": "County fox seasons set by local law vary by county; check your county's local law for 2026-27. Shown here is the statewide trapping season, along with the Regulations Digest's January fox trapping season in Clay, Graham, Henderson, Macon, and Tyrrell counties.",
    "county_notes": "Fox trapping seasons exist only in about 55 of 100 counties, set by General Assembly local laws (the NCWRC cannot create fox seasons; no new counties were added for 2026-27) — check ncwildlife.gov/foxseasons for your county."
   },
   {

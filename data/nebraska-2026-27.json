@@ -144,7 +144,7 @@
   {
    "common_name": "Virginia opossum",
    "iac_reference": "Commission Order C05.02F4 / C05.02F4a",
-   "notes": "Running (hound chase, no harvest) season is also provided for raccoon and Virginia opossum: March 1 to two weeks prior to the opening of the raccoon/opossum hunting season (C05.02H1). Running is not harvest and is not modeled as an open season.",
+   "notes": "Running (hound chase, no harvest) season is also provided for raccoon and Virginia opossum: March 1 to two weeks prior to the opening of the raccoon/opossum hunting season (C05.02H1). Running is chase only \u2014 no harvest is allowed.",
    "permit_requirements": [],
    "scientific_name": "Didelphis virginiana",
    "scientific_name_note": "Standard taxonomy; not stated in the Nebraska sources used.",
@@ -225,7 +225,7 @@
   {
    "common_name": "Raccoon",
    "iac_reference": "Commission Order C05.02F4 / C05.02F4a",
-   "notes": "Running (hound chase, no harvest) season is also provided for raccoon and Virginia opossum: March 1 to two weeks prior to the opening of the raccoon/opossum hunting season (C05.02H1). Running is not harvest and is not modeled as an open season.",
+   "notes": "Running (hound chase, no harvest) season is also provided for raccoon and Virginia opossum: March 1 to two weeks prior to the opening of the raccoon/opossum hunting season (C05.02H1). Running is chase only \u2014 no harvest is allowed.",
    "permit_requirements": [],
    "scientific_name": "Procyon lotor",
    "scientific_name_note": "Standard taxonomy; not stated in the Nebraska sources used.",
@@ -306,7 +306,7 @@
   {
    "common_name": "Red fox",
    "iac_reference": "Commission Order C05.02F1 / C05.02H3",
-   "notes": "Running (hound chase, no harvest) season is also provided for red fox: March 1 to the opening of the red fox taking season (C05.02H3). Running is not harvest and is not modeled as an open season.",
+   "notes": "Running (hound chase, no harvest) season is also provided for red fox: March 1 to the opening of the red fox taking season (C05.02H3). Running is chase only \u2014 no harvest is allowed.",
    "permit_requirements": [],
    "scientific_name": "Vulpes vulpes",
    "scientific_name_note": "Standard taxonomy; not stated in the Nebraska sources used.",
@@ -482,7 +482,7 @@
   {
    "common_name": "Bobcat",
    "iac_reference": "Commission Order C05.02F2 / C05.02H2",
-   "notes": "Running (hound chase, no harvest) season is also provided for bobcat: March 1 to the opening of the bobcat taking season (C05.02H2). Running is not harvest and is not modeled as an open season.",
+   "notes": "Running (hound chase, no harvest) season is also provided for bobcat: March 1 to the opening of the bobcat taking season (C05.02H2). Running is chase only \u2014 no harvest is allowed.",
    "permit_requirements": [
     "All bobcats harvested in Nebraska must be registered and tagged by Game and Parks within two calendar days of the close of the season and before the pelt is sold."
    ],

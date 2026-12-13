@@ -451,7 +451,7 @@
   {
    "common_name": "Raccoon",
    "iac_reference": "2026 WI season sheet",
-   "notes": "Residency affects the opening date: residents open Oct 17, nonresidents open Oct 31 (same Feb 15 close). Modeled as two season objects with residency in the notes.",
+   "notes": "Residency affects the opening date: residents open Oct 17, nonresidents open Oct 31 (same Feb 15 close).",
    "permit_requirements": [],
    "scientific_name": "Procyon lotor",
    "scientific_name_note": "Standard taxonomy; not stated in the WI sources used.",
@@ -555,7 +555,7 @@
   {
    "common_name": "Beaver",
    "iac_reference": "2026 WI season sheet",
-   "notes": "Beaver may be taken only by trapping or snaring. Incidental muskrat salvage rules apply while beaver trapping (recorded here, not modeled as a season). Exact zone boundaries per DNR maps \u2014 verify.",
+   "notes": "Beaver may be taken only by trapping or snaring. Incidental muskrat salvage rules apply while beaver trapping. Exact zone boundaries per DNR maps \u2014 verify.",
    "permit_requirements": [],
    "scientific_name": "Castor canadensis",
    "scientific_name_note": "Standard taxonomy; not stated in the WI sources used.",
@@ -965,7 +965,7 @@
   {
    "common_name": "Weasel",
    "iac_reference": "NR 10.04",
-   "notes": "Unprotected wild animal (NR 10.04): no closed season, bag limit, size limit, or possession limit. Rule does not specify weasel species; modeled as Weasel with no scientific name.",
+   "notes": "Unprotected wild animal (NR 10.04): no closed season, bag limit, size limit, or possession limit. The rule does not specify weasel species.",
    "permit_requirements": [],
    "scientific_name": null,
    "scientific_name_note": "NR 10.04 does not specify which weasel species; no scientific name modeled.",
@@ -1230,7 +1230,7 @@
   {
    "common_name": "Gray wolf",
    "iac_reference": "NR 10.14; NR 10.08 Note",
-   "notes": "No wolf season on the 2026 season sheet. NR 10.14 (wolf harvest licensing framework, eff. 11-1-25) exists, but the NR 10.08 Note states the department lacks authority to issue wolf carcass tags while wolves are on the federal or state endangered list. Modeled closed. Included so the app flags any logged take as out of season.",
+   "notes": "No wolf season on the 2026 season sheet. NR 10.14 (wolf harvest licensing framework, eff. 11-1-25) exists, but the NR 10.08 Note states the department lacks authority to issue wolf carcass tags while wolves are on the federal or state endangered list. Included so the app flags any logged take as out of season.",
    "permit_requirements": [],
    "scientific_name": "Canis lupus",
    "scientific_name_note": "Standard taxonomy; not stated in the WI sources used.",

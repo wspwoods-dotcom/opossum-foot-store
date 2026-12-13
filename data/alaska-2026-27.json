@@ -1808,7 +1808,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "The booklet lists 'Mink & Weasel (least and short-tailed)' as one season table; mink and weasel are modeled as separate species entries with identical seasons."
+   "notes": "The booklet lists 'Mink & Weasel (least and short-tailed)' as one season table; the seasons for mink and weasel are identical."
   },
   {
    "common_name": "Weasel (least and short-tailed)",
@@ -2096,7 +2096,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "The booklet lists 'Mink & Weasel (least and short-tailed)' as one season table; mink and weasel are modeled as separate species entries with identical seasons."
+   "notes": "The booklet lists 'Mink & Weasel (least and short-tailed)' as one season table; the seasons for mink and weasel are identical."
   },
   {
    "common_name": "Mountain lion",
@@ -2611,11 +2611,11 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "No closed season; no limit. Modeled as one generic entry because the booklet does not set species-level seasons."
+     "notes": "No closed season; no limit. The booklet does not set species-level seasons for this group."
     }
    ],
    "permit_requirements": [],
-   "notes": "Modeled as one entry with status continuous."
+   "notes": "The booklet groups these animals in a single entry; there is no closed season and no bag limit for the group."
   },
   {
    "common_name": "Gray wolf",

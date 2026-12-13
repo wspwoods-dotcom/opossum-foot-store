@@ -82,7 +82,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "The Department may extend muskrat trapping season 7 days (February average mean temp below 30\u00b0F or total February snowfall over 20 inches) or 14 days (below 28\u00b0F or over 32 inches), per the National Weather Service station at Wilmington \u2014 conditional, not modeled as a fixed segment. Metallic trap tags are not required on muskrat sets (recommended)."
+   "notes": "The Department may extend muskrat trapping season 7 days (February average mean temp below 30\u00b0F or total February snowfall over 20 inches) or 14 days (below 28\u00b0F or over 32 inches), per the National Weather Service station at Wilmington \u2014 the extension is conditional and is not a fixed season segment. Metallic trap tags are not required on muskrat sets (recommended)."
   },
   {
    "common_name": "Mink",
@@ -278,7 +278,7 @@
       "possession_limit": null,
       "limit_notes": "No limit."
      },
-     "notes": "Raccoons may be hunted with compound, recurve, longbow, shotgun, .17-.22 rimfire, or muzzleloading rifle not larger than .36 caliber. Night hunting with a light is allowed. Closed during the November youth and nonambulatory hunt and the November general firearm deer seasons. Firearm restrictions apply during deer firearms seasons. Chase-only (no harvest) season Aug 1-Oct 31 with additional deer-season closures \u2014 not modeled as take."
+     "notes": "Raccoons may be hunted with compound, recurve, longbow, shotgun, .17-.22 rimfire, or muzzleloading rifle not larger than .36 caliber. Night hunting with a light is allowed. Closed during the November youth and nonambulatory hunt and the November general firearm deer seasons. Firearm restrictions apply during deer firearms seasons. A chase-only (no harvest) season runs Aug 1-Oct 31 with additional deer-season closures."
     },
     {
      "method": "trapping",
@@ -408,7 +408,7 @@
       "possession_limit": null,
       "limit_notes": "No limit."
      },
-     "notes": "The guide presents a single Nov 1\u2013Feb 28 hunting-season entry for the raccoon/opossum group; modeled as shared. Opossums may be hunted with compound, recurve, longbow, shotgun, .17-.22 rimfire, or muzzleloading rifle not larger than .36 caliber. Night hunting with a light is allowed. Closed during the November youth and nonambulatory hunt and the November general firearm deer seasons. Firearm restrictions apply during deer firearms seasons. Chase-only (no harvest) season Mar 1-Mar 31 \u2014 not modeled as take."
+     "notes": "The guide presents a single Nov 1\u2013Feb 28 hunting-season entry for the raccoon/opossum group, covering both species. Opossums may be hunted with compound, recurve, longbow, shotgun, .17-.22 rimfire, or muzzleloading rifle not larger than .36 caliber. Night hunting with a light is allowed. Closed during the November youth and nonambulatory hunt and the November general firearm deer seasons. Firearm restrictions apply during deer firearms seasons. A chase-only (no harvest) season runs Mar 1-Mar 31."
     }
    ],
    "permit_requirements": [],
@@ -583,7 +583,7 @@
       "possession_limit": null,
       "limit_notes": "No limit."
      },
-     "notes": "Red fox may be harvested with compound, recurve, longbow, crossbow, shotgun, muzzleloading rifle, or rimfire/centerfire rifle up to .25 caliber \u2014 never with handguns or straight-walled pistol-caliber rifles, and never with the aid of a light. Closed during the November youth and nonambulatory hunt and the November general firearm deer seasons. Firearm restrictions apply during deer firearms seasons. It is unlawful to kill a red fox being pursued by dogs. Chase-only (no harvest) season Oct 1-Apr 30 with deer-season closures \u2014 not modeled as take. Electronic calls may be used."
+     "notes": "Red fox may be harvested with compound, recurve, longbow, crossbow, shotgun, muzzleloading rifle, or rimfire/centerfire rifle up to .25 caliber \u2014 never with handguns or straight-walled pistol-caliber rifles, and never with the aid of a light. Closed during the November youth and nonambulatory hunt and the November general firearm deer seasons. Firearm restrictions apply during deer firearms seasons. It is unlawful to kill a red fox being pursued by dogs. A chase-only (no harvest) season runs Oct 1-Apr 30 with deer-season closures. Electronic calls may be used."
     }
    ],
    "permit_requirements": [],

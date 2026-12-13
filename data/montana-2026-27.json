@@ -20,9 +20,9 @@
  "species": [
   {
    "common_name": "American beaver",
-   "scientific_name": null,
+   "scientific_name": "Castor canadensis",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 14 \u2014 Furbearer Season Dates by Region (p. 4) and Beaver table",
    "season_status": "open",
    "seasons": [
@@ -74,13 +74,13 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "14 named drainages/areas are closed to beaver trapping (Broadwater, Deer Lodge, Gallatin, Granite, Lewis and Clark, Missoula, Mineral, Powell, Sweet Grass, Teton counties, Moose Creek, and Spotted Dog closures \u2014 p. 14); all beaver closures are also closed to otter. Modeled as a separate closed entry."
+   "notes": "14 named drainages/areas are closed to beaver trapping (Broadwater, Deer Lodge, Gallatin, Granite, Lewis and Clark, Missoula, Mineral, Powell, Sweet Grass, Teton counties, Moose Creek, and Spotted Dog closures \u2014 p. 14); all beaver closures are also closed to otter. These closures are listed separately under 'American beaver (closure areas)'."
   },
   {
    "common_name": "American beaver (closure areas)",
-   "scientific_name": null,
+   "scientific_name": "Castor canadensis",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 14 \u2014 Beaver and Otter Closures",
    "season_status": "closed",
    "seasons": [],
@@ -89,9 +89,9 @@
   },
   {
    "common_name": "North American river otter",
-   "scientific_name": null,
+   "scientific_name": "Lontra canadensis",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 21 \u2014 Otter table; Furbearer Season Dates by Region (p. 4)",
    "season_status": "open",
    "seasons": [
@@ -258,13 +258,13 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "All areas closed to beaver trapping are also closed to otter (modeled as a separate closed entry). Recommendations to avoid incidental otter harvest when trapping beaver are on p. 21 (avoid dam crossovers, castor-mound sets on pond edges)."
+   "notes": "All areas closed to beaver trapping are also closed to otter (listed separately under 'North American river otter (closure areas)'). Recommendations to avoid incidental otter harvest when trapping beaver are on p. 21 (avoid dam crossovers, castor-mound sets on pond edges)."
   },
   {
    "common_name": "North American river otter (closure areas)",
-   "scientific_name": null,
+   "scientific_name": "Lontra canadensis",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 21 \u2014 Closures \u2014 all areas closed to beaver trapping are also closed to otter trapping",
    "season_status": "closed",
    "seasons": [],
@@ -273,9 +273,9 @@
   },
   {
    "common_name": "Muskrat",
-   "scientific_name": null,
+   "scientific_name": "Ondatra zibethicus",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 20 \u2014 Muskrat table; Furbearer Season Dates by Region (p. 4)",
    "season_status": "open",
    "seasons": [
@@ -308,9 +308,9 @@
   },
   {
    "common_name": "American mink",
-   "scientific_name": null,
+   "scientific_name": "Neogale vison",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 20 \u2014 Mink table; Furbearer Season Dates by Region (p. 4)",
    "season_status": "open",
    "seasons": [
@@ -343,9 +343,9 @@
   },
   {
    "common_name": "Bobcat",
-   "scientific_name": null,
+   "scientific_name": "Lynx rufus",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 15 \u2014 Bobcat table and Bobcat Hunting Season; Furbearer Season Dates by Region (p. 4)",
    "season_status": "open",
    "seasons": [
@@ -622,9 +622,9 @@
   },
   {
    "common_name": "American marten (closed areas)",
-   "scientific_name": null,
+   "scientific_name": "Martes americana",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 20 \u2014 Marten trapping is closed in that portion of Montana north of Interstate 90 and east of Interstate 15; Furbearer Season Dates by Region (p. 4)",
    "season_status": "closed",
    "seasons": [],
@@ -633,9 +633,9 @@
   },
   {
    "common_name": "Fisher",
-   "scientific_name": null,
+   "scientific_name": "Pekania pennanti",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 20 \u2014 Fisher table and FMU descriptions",
    "season_status": "open",
    "seasons": [
@@ -669,13 +669,13 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "Cabinet FMU (Sanders County and Lincoln County south of Hwy 2), Yaak FMU (Lincoln County north of Hwy 2), and Continental Divide FMU all have quota: 0 \u2014 modeled as a separate closed entry."
+   "notes": "Cabinet FMU (Sanders County and Lincoln County south of Hwy 2), Yaak FMU (Lincoln County north of Hwy 2), and Continental Divide FMU all have quota: 0 and are listed separately under 'Fisher (closed FMUs)'."
   },
   {
    "common_name": "Fisher (closed FMUs)",
-   "scientific_name": null,
+   "scientific_name": "Pekania pennanti",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 20 \u2014 Fisher table \u2014 Cabinet, Yaak, and Continental Divide FMUs: Quota: 0",
    "season_status": "closed",
    "seasons": [],
@@ -684,9 +684,9 @@
   },
   {
    "common_name": "Swift fox",
-   "scientific_name": null,
+   "scientific_name": "Vulpes velox",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 21, 26 \u2014 Swift Fox table and map (p. 21); Portion of Region 6 legal description (p. 26); Furbearer Season Dates by Region (p. 4)",
    "season_status": "open",
    "seasons": [
@@ -725,9 +725,9 @@
   },
   {
    "common_name": "Gray wolf",
-   "scientific_name": null,
+   "scientific_name": "Canis lupus",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 18-19 \u2014 Wolf Trapping Season Dates (p. 18); Wolf table, Quotas, Licenses and Bag Limits (p. 19)",
    "season_status": "open",
    "seasons": [
@@ -783,13 +783,13 @@
     "Wolf trapper education certification (Idaho or Montana class)",
     "Supplemental Trapping Permit (free) when trapping nongame/predatory animals inside the federal-court scope"
    ],
-   "notes": "Wolf trapping season dates are split by the federal-court geographic scope (see map on p. 17). WMU 313 is closed to wolf trapping in the Deckard Flats to Trail Creek Wolf Trapping Closure Area \u2014 modeled as a separate closed entry."
+   "notes": "Wolf trapping season dates are split by the federal-court geographic scope (see map on p. 17). WMU 313 is closed to wolf trapping in the Deckard Flats to Trail Creek Wolf Trapping Closure Area \u2014 listed separately under 'Gray wolf (Deckard Flats to Trail Creek closure area)'."
   },
   {
    "common_name": "Gray wolf (Deckard Flats to Trail Creek closure area)",
-   "scientific_name": null,
+   "scientific_name": "Canis lupus",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 19 \u2014 WMU 313 is closed to wolf trapping in the Deckard Flats to Trail Creek Wolf Trapping Closure Area",
    "season_status": "closed",
    "seasons": [],
@@ -798,9 +798,9 @@
   },
   {
    "common_name": "Canada lynx",
-   "scientific_name": null,
+   "scientific_name": "Lynx canadensis",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 16 \u2014 Lynx are protected by federal law under the Endangered Species Act; no season for lynx (p. 2)",
    "season_status": "closed",
    "seasons": [],
@@ -809,9 +809,9 @@
   },
   {
    "common_name": "Wolverine",
-   "scientific_name": null,
+   "scientific_name": "Gulo gulo",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 21 \u2014 Wolverines are protected by federal law under the Endangered Species Act; no season for wolverine (p. 2)",
    "season_status": "closed",
    "seasons": [],
@@ -820,9 +820,9 @@
   },
   {
    "common_name": "Red fox",
-   "scientific_name": null,
+   "scientific_name": "Vulpes vulpes",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 2, 18 \u2014 Nongame Wildlife definition \u2014 red fox listed (p. 2); Supplemental Trapping Permit (p. 18)",
    "season_status": "open",
    "seasons": [
@@ -847,7 +847,7 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "Nongame wildlife in Montana \u2014 no resident license is required to trap nongame wildlife; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). Modeled as continuous open since no season dates are printed."
+     "notes": "Nongame wildlife in Montana \u2014 no resident license is required to trap nongame wildlife; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). No season dates are printed; take is open year-round."
     }
    ],
    "permit_requirements": [],
@@ -855,9 +855,9 @@
   },
   {
    "common_name": "Raccoon",
-   "scientific_name": null,
+   "scientific_name": "Procyon lotor",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 2, 18 \u2014 Nongame Wildlife definition \u2014 raccoon listed (p. 2); Supplemental Trapping Permit (p. 18)",
    "season_status": "open",
    "seasons": [
@@ -882,7 +882,7 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "Nongame wildlife in Montana \u2014 no resident license is required to trap nongame wildlife; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). Modeled as continuous open since no season dates are printed."
+     "notes": "Nongame wildlife in Montana \u2014 no resident license is required to trap nongame wildlife; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). No season dates are printed; take is open year-round."
     }
    ],
    "permit_requirements": [],
@@ -890,9 +890,9 @@
   },
   {
    "common_name": "American badger",
-   "scientific_name": null,
+   "scientific_name": "Taxidea taxus",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 2, 18 \u2014 Nongame Wildlife definition \u2014 badger listed (p. 2); Supplemental Trapping Permit (p. 18)",
    "season_status": "open",
    "seasons": [
@@ -917,7 +917,7 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "Nongame wildlife in Montana \u2014 no resident license is required to trap nongame wildlife; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). Modeled as continuous open since no season dates are printed."
+     "notes": "Nongame wildlife in Montana \u2014 no resident license is required to trap nongame wildlife; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). No season dates are printed; take is open year-round."
     }
    ],
    "permit_requirements": [],
@@ -925,9 +925,9 @@
   },
   {
    "common_name": "Coyote",
-   "scientific_name": null,
+   "scientific_name": "Canis latrans",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 2, 18 \u2014 Predatory Animals definition \u2014 coyote listed (p. 2); Supplemental Trapping Permit (p. 18)",
    "season_status": "open",
    "seasons": [
@@ -952,7 +952,7 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). Modeled as continuous open since no season dates are printed."
+     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). No season dates are printed; take is open year-round."
     }
    ],
    "permit_requirements": [],
@@ -960,9 +960,9 @@
   },
   {
    "common_name": "Striped skunk",
-   "scientific_name": null,
+   "scientific_name": "Mephitis mephitis",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 2, 18 \u2014 Predatory Animals definition \u2014 skunk listed (p. 2); Supplemental Trapping Permit (p. 18)",
    "season_status": "open",
    "seasons": [
@@ -987,7 +987,7 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). Modeled as continuous open since no season dates are printed."
+     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). No season dates are printed; take is open year-round."
     }
    ],
    "permit_requirements": [],
@@ -995,9 +995,9 @@
   },
   {
    "common_name": "Spotted skunk (civet cat)",
-   "scientific_name": null,
+   "scientific_name": "Spilogale putorius",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 2, 18 \u2014 Predatory Animals definition \u2014 spotted skunk listed; 'civet cat' (p. 2); Supplemental Trapping Permit (p. 18)",
    "season_status": "open",
    "seasons": [
@@ -1022,7 +1022,7 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). Modeled as continuous open since no season dates are printed."
+     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). No season dates are printed; take is open year-round."
     }
    ],
    "permit_requirements": [],
@@ -1030,9 +1030,9 @@
   },
   {
    "common_name": "Weasel",
-   "scientific_name": null,
+   "scientific_name": "Neogale frenata; Mustela erminea",
    "scientific_name_verified": false,
-   "scientific_name_note": "Left null; not stated in Montana sources.",
+   "scientific_name_note": "Standard taxonomy; not stated in Montana sources.",
    "iac_reference": "MFWP 2026 Wolf & Furbearer Trapping and Hunting Regulations, p. 2, 18 \u2014 Predatory Animals definition \u2014 weasel listed (p. 2); Supplemental Trapping Permit (p. 18)",
    "season_status": "open",
    "seasons": [
@@ -1057,7 +1057,7 @@
       "possession_limit": null,
       "limit_notes": "No limit stated."
      },
-     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). Modeled as continuous open since no season dates are printed."
+     "notes": "Predatory animals in Montana \u2014 no resident license is required to trap predators; nonresidents must purchase a license (p. 2). A free Supplemental Trapping Permit is required when targeting nongame or predatory animals inside the geographic scope identified by federal court order (p. 18). No season dates are printed; take is open year-round."
     }
    ],
    "permit_requirements": [],

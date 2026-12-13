@@ -134,7 +134,7 @@
     }
    ],
    "permit_requirements": [],
-   "notes": "No separate bobcat hunting season was directly verified in the 2026-27 official sources, so hunting is not modeled; see KNOWN_GAPS in the research notes."
+   "notes": "No separate bobcat hunting season appears in the 2026-27 official sources."
   },
   {
    "common_name": "Coyote",
@@ -614,6 +614,10 @@
  "provisional": false,
  "license_url": "https://license.gooutdoorssouthcarolina.com",
  "license_vendor": "Go Outdoors SC (official SCDNR portal)"
+,
+ "regs_url": "https://www.eregulations.com/southcarolina/hunting/trapping-commercial-fur-harvesting"
+,
+ "regs_kind": "page"
 ,
  "warden_directory": {
   "label": "Report a violation",

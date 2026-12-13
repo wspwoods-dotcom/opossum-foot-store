@@ -93,7 +93,7 @@
   {
    "common_name": "Weasel",
    "iac_reference": "41:08:01:01",
-   "notes": "The rule says 'weasel' without specifying species; modeled as Weasel with no scientific name.",
+   "notes": "The rule says 'weasel' without specifying species.",
    "permit_requirements": [],
    "scientific_name": null,
    "scientific_name_note": "The rule does not specify which weasel species; no scientific name modeled.",
@@ -151,7 +151,7 @@
   {
    "common_name": "Muskrat",
    "iac_reference": "41:08:01:02",
-   "notes": "Landowner/lessee muskrat shooting window (Apr. 1–Aug. 31) and Custer State Park/other special-area rules are recorded here, not modeled as separate seasons.",
+   "notes": "A landowner/lessee muskrat shooting window runs Apr. 1–Aug. 31, and Custer State Park and other special-area rules also apply.",
    "permit_requirements": [
     "Shooting muskrats is allowed only for landowners and lessees (incl. SD School and Public land surface lease holders) on land they own or operate and state, county, or township highway officials within road rights-of-way, Apr. 1–Aug. 31, statewide (rimfire .22 caliber or smaller, muzzleloaders .45 caliber or smaller, legal archery, or shotguns with nontoxic shot)."
    ],
@@ -171,7 +171,7 @@
      "continuous_open": true,
      "land_type": "all",
      "method": "trapping",
-     "notes": "West River: all counties west of the Missouri River, except portions of the Black Hills Fire Protection District. Year-round. Exact BHFPD boundary not in dataset — verify with SDGFP maps.",
+     "notes": "West River: all counties west of the Missouri River, except portions of the Black Hills Fire Protection District. Year-round. The exact BHFPD boundary is not shown — verify with SDGFP maps.",
      "open_date": null,
      "open_time": null,
      "timezone": "America/Chicago",
@@ -673,7 +673,7 @@
   {
    "common_name": "Striped skunk",
    "iac_reference": "2026 SD Handbook p. 48",
-   "notes": "The handbook says 'Skunk'; modeled as striped skunk.",
+   "notes": "The handbook says 'Skunk'; this entry is the striped skunk.",
    "permit_requirements": [],
    "scientific_name": "Mephitis mephitis",
    "scientific_name_note": "Standard taxonomy; not stated in the SD sources used.",
@@ -789,7 +789,7 @@
   {
    "common_name": "White-tailed jackrabbit",
    "iac_reference": "2026 SD Handbook p. 48",
-   "notes": "The handbook says 'Jackrabbit'; modeled as white-tailed jackrabbit.",
+   "notes": "The handbook says 'Jackrabbit'; this entry is the white-tailed jackrabbit.",
    "permit_requirements": [],
    "scientific_name": "Lepus townsendii",
    "scientific_name_note": "Standard taxonomy; not stated in the SD sources used.",
@@ -847,7 +847,7 @@
   {
    "common_name": "Coyote",
    "iac_reference": "2026 SD Handbook p. 48",
-   "notes": "Year-round statewide; no closed season. Custer State Park has a Nov. 1, 2026–Apr. 30, 2027 coyote season with additional restrictions — not modeled as a separate season.",
+   "notes": "Year-round statewide; no closed season. Custer State Park has a separate Nov. 1, 2026–Apr. 30, 2027 coyote season with additional restrictions.",
    "permit_requirements": [],
    "scientific_name": "Canis latrans",
    "scientific_name_note": "Standard taxonomy; not stated in the SD sources used.",
