@@ -17,6 +17,7 @@
 var Unlock = (function () {
   var PRODUCT_ID = 'com.opossumfoot.app.full';
   var FREE_SETS = 36;
+  var FREE_MARKERS = 36;
   var priceText = '$14.99';
 
   function plugin() {
@@ -44,6 +45,12 @@ var Unlock = (function () {
     if (!window.Store || !Store.data) return 0;
     var n = 0;
     (Store.data.sets || []).forEach(function (s) { if (s && s.lineId === lineId) n++; });
+    return n;
+  }
+  function markersOnLine(lineId) {
+    if (!window.Store || !Store.data) return 0;
+    var n = 0;
+    (Store.data.markers || []).forEach(function (m) { if (m && m.lineId === lineId) n++; });
     return n;
   }
   function lineCount() {
@@ -98,6 +105,18 @@ var Unlock = (function () {
   function gateNewSet(lineId) {
     if (isUnlocked()) return true;
     if (lineCount() > 1 || setsOnLine(lineId) >= FREE_SETS) { openUnlockSheet('sets'); return false; }
+    return true;
+  }
+  /* The marker door (2026-12-12, Tanner): sign & forage markers were
+     the one ADD door left ungated — a locked app could stack up
+     unlimited pins and work them as a shadow set list in the notes.
+     Free is three dozen markers on a line, the same measure as sets.
+     The gate stands only at creation: markers already past the
+     measure stay put (existing records are never taken away) and
+     editing one is never gated. */
+  function gateNewMarker(lineId) {
+    if (isUnlocked()) return true;
+    if (markersOnLine(lineId) >= FREE_MARKERS) { openUnlockSheet('markers'); return false; }
     return true;
   }
   function gateNewLine() {
@@ -163,6 +182,8 @@ var Unlock = (function () {
           });
     } else if (reason === 'transfer') {
       copy.textContent = t('unlock.copy.transfer', { n: detail.fileSets || 0 });
+    } else if (reason === 'markers') {
+      copy.textContent = t('unlock.copy.markers');
     } else {
       copy.textContent = t('unlock.copy.sets');
     }
@@ -293,6 +314,7 @@ var Unlock = (function () {
   return {
     isUnlocked: isUnlocked,
     gateNewSet: gateNewSet,
+    gateNewMarker: gateNewMarker,
     gateNewLine: gateNewLine,
     gateImportLine: gateImportLine,
     gatePinImport: gatePinImport,
@@ -302,8 +324,9 @@ var Unlock = (function () {
     renderStatus: renderStatus,
     PRODUCT_ID: PRODUCT_ID,
     FREE_SETS: FREE_SETS,
+    FREE_MARKERS: FREE_MARKERS,
     _test: {
-      setUnlocked: setUnlocked, setsOnLine: setsOnLine, ownsFullApp: ownsFullApp,
+      setUnlocked: setUnlocked, setsOnLine: setsOnLine, markersOnLine: markersOnLine, ownsFullApp: ownsFullApp,
       finishEntitlement: finishEntitlement,
       hasPending: function () { return !!pendingProceed; },
       sheetDismissed: sheetDismissed
