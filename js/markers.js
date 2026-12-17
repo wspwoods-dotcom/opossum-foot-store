@@ -707,7 +707,7 @@ var Markers = (function () {
         (e.safety ? '<p class="mk-safety">Caution: ' + esc(e.safety) + '</p>' : '') + '</div></div>';
     });
     if (frows) {
-      html += '<h4 class="mk-ref-fam">' + esc(famLabel('forage')) + '</h4>' +
+      html += '<h4 class="mk-ref-fam">' + esc(t('mk.fam.forage')) + '</h4>' +
         '<p class="dim mk-disclaimer">Not a foraging guide: these pins mark where things grow and what feeds on them — not what is safe to eat. Never eat a wild plant or mushroom based on this app; confirm any identification with a trusted field guide or an expert first.</p>' + frows;
       any = true;
     }
